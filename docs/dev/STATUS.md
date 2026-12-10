@@ -24,7 +24,8 @@ and has unit tests where noted, but needs a real external service to prove it. *
 | Workspace, invite teammates, Owner/Admin/Agent roles | Built | `modules/workspaces`, `modules/team`, `(auth)/invite/[id]` | Workspace create verified. Invitation emails unverified (SMTP). Better Auth's own `/api/auth/organization/*` routes are blocked (404) so roles are only changed through our API. Delete and leave workspace exist. |
 | Channel connect: FB Page (FLB + BISU), FB comments | Built, unverified | `modules/channels/connect.service.ts`, `(app)/channels/connect/facebook` | Needs a Meta app, FLB `config_id` and a real Page. |
 | Instagram (IG Login) | Built, unverified | `connect.service.ts`, `(app)/channels/connect/instagram` | Needs `INSTAGRAM_APP_ID/SECRET`. |
-| WhatsApp Embedded Signup with Coexistence | Built, unverified | `connect.service.ts`, `channels/_components/whatsapp-signup-dialog.tsx`, `packages/channels/src/adapters/whatsapp.ts` | Needs Tech Provider access and `META_WA_ES_CONFIG_ID`. **WhatsApp message-template creation is not built** (App Review screencast for WhatsApp needs it; see section 3). |
+| WhatsApp Embedded Signup with Coexistence | Built, unverified | `connect.service.ts`, `channels/_components/whatsapp-signup-dialog.tsx`, `packages/channels/src/adapters/whatsapp.ts` | Needs Tech Provider access and `META_WA_ES_CONFIG_ID`. |
+| WhatsApp message templates: create (live preview, variables + examples, buttons, media header sample), list + Meta sync, delete, status/quality webhooks, send from the inbox (also outside 24 h) | Built, unverified against Meta | `modules/whatsapp-templates`, `packages/channels/src/templates.ts`, `components/whatsapp-templates`, `components/inbox/send-template-dialog.tsx`, migrations `0004`/`0005` | Verified locally without Meta (section 2.2): validation, role checks, clean `CHANNEL_NEEDS_REAUTH` without a token, signed status/quality webhooks update the row, send stores the rendered message and the worker fails it cleanly without a token. **Nothing was sent to or created on real Meta.** Media header samples use Meta's Resumable Upload API (untested). |
 | Webhook ingest with dedupe, queue, auto-resubscribe check | Built | `apps/ingest`, `apps/worker/src/processors/inbound.ts`, `channel-health.service.ts` | Signature check, verify handshake, dedupe and queueing verified. Resubscribe check unverified against Graph. |
 | Basic channel status card | Built | `(app)/channels`, health sheet | A failed send flips the channel to `needs_reauth` (verified with a fake token). |
 | Unified inbox: list + filters, thread, composer with 24 h countdown, take over / give back, echo auto-pause, notes, tags, assignment | Built | `modules/inbox`, `components/inbox` | Inbound message → conversation → realtime events verified. Echo auto-pause is covered by unit tests (`inbound-plan.test.ts`), not by a real echo. The page renders; the interactive UI was not clicked through in a browser. |
@@ -57,7 +58,7 @@ All on 2026-12-10, macOS, Node 24, Docker (OrbStack).
 |---|---|---|
 | Typecheck | `pnpm typecheck` | 14/14 packages pass |
 | Lint | `pnpm lint` | 14/14 pass. Lint is `tsc --noEmit` per package; **no ESLint is configured.** |
-| Unit tests | `pnpm test` | **254 tests pass**: shared 7, channels 9, ingest 4, db 1, ai 75, worker 53, api 105 |
+| Unit tests | `pnpm test` | **266 tests pass**: shared 7, channels 19, ingest 4, db 1, ai 75, worker 55, api 105 |
 | Build | `pnpm build --force` | 9/9 pass, including the Next.js standalone build |
 | Workflows | `actionlint` (Docker) on `.github/workflows/{ci,deploy}.yml` | no findings (includes shellcheck of `run:` steps) |
 | Scripts | `bash -n` and `shellcheck -S warning` on `scripts/*.sh` | no findings |
@@ -82,6 +83,21 @@ Postgres, Valkey, Centrifugo, Mailpit and MinIO came up healthy; `pnpm db:migrat
   tutorials, delivery zones, onboarding) return 200 for a signed-in user. All admin pages return 200 for the
   super-admin and 404 for a merchant.
 - Admin APIs (overview, tenants, AI cost, webhook and delivery failures) and home KPIs/usage return data.
+
+WhatsApp templates (2026-12-11, migrations `0004_whatsapp_templates` + `0005_whatsapp_templates_rls` applied;
+RLS enabled and forced with the `tenant_isolation` policy; no Meta credentials):
+
+- `POST /whatsapp/templates` with a bad name and out-of-order variables: 422 with field codes `name_format` and
+  `variables_not_sequential`. A valid body on the seeded WhatsApp connection (no token): 409 `CHANNEL_NEEDS_REAUTH`.
+  Sync on a Messenger connection: 412 `not_whatsapp`. Delete with a bad id: 422; unknown id: 404. Agent role:
+  list 200, create 403.
+- Signed `message_template_status_update` (APPROVED) to ingest: 200, worker set the inserted row to `APPROVED` and
+  published `whatsapp_template.updated`. A `message_template_quality_update` set quality to `YELLOW`. A status event
+  older than the last one was ignored. A later REJECTED event stored `INVALID_FORMAT`. A duplicate post was deduped.
+- `POST /conversations/:id/template-messages` as an agent: missing variable gives 422 `parameters.body: count_mismatch`;
+  a valid send stores a `template` message with the rendered text, and the worker fails it with
+  `CHANNEL_NEEDS_REAUTH` (no token). Template pages and the inbox return 200; the dialog and form were not clicked
+  through in a browser.
 
 ### 2.3 Production images and production compose
 
@@ -122,9 +138,9 @@ Must fix before pilots use it:
 1. **No end-to-end test with real Meta, OpenAI, R2, Google or SMTP.** Plan a full day for the first real connection.
    Most likely to break: FLB/BISU token exchange, IG Login, WhatsApp Embedded Signup + Coexistence, webhook
    subscription fields, comment private replies.
-2. **WhatsApp message-template creation is not built.** The plan's App Review build lists "WhatsApp … message send +
-   template create"; without it the WhatsApp screencast cannot show template use, and replies after 24 h on WhatsApp
-   are impossible.
+2. **WhatsApp templates are untested against real Meta.** Create, sync, delete, send and the Resumable Upload for
+   media header samples need a real WABA token; record the App Review screencast only after a real create + approve +
+   send round trip. Authentication (OTP) templates cannot be created here (synced ones can be sent).
 3. **Tutorial video URLs are placeholders.**
 4. **AI quality is unmeasured.** No golden eval set, no Bangla quality check, no latency numbers (target < 30 s).
 5. **No browser click-through of the UI.** Pages render server-side; client interactions (composer, realtime updates,
@@ -143,7 +159,8 @@ Known gaps (acceptable for L1, fix later):
 - Worker order confirmation and the API `OrdersService` implement the same rules (stock deducted on draft →
   confirmed) in two places.
 - Usage counters are written by three helpers with the same semantics, not one shared function.
-- Not built (optional in L1 design): saved replies, an agent-typing endpoint, a `CHANNEL_TEMPLATE_REQUIRED` error code,
+- Not built (optional in L1 design): saved replies, an agent-typing endpoint, a `CHANNEL_TEMPLATE_REQUIRED` error code
+  (the WhatsApp composer offers "Send template" instead),
   contact-level tags (tags live on conversations).
 - Centrifugo runs as a single node with the memory engine (fine for one VPS; switch to the Redis engine to scale out).
 - `S3_PUBLIC_URL` must point at a public bucket domain or images and logos will not display.

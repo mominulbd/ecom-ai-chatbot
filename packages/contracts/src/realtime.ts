@@ -3,6 +3,7 @@ import { AiMode, ConversationStatus, DeliveryStatus, Id, IsoDateTime, OrderStatu
 import { ConversationListItem, Message, Note } from "./inbox.js";
 import { Comment } from "./comments.js";
 import { ChannelHealth } from "./channels.js";
+import { WhatsAppTemplate } from "./whatsapp-templates.js";
 
 /**
  * Centrifugo channels. Namespaces (configure in centrifugo config.json): inbox, conv, user, admin.
@@ -46,6 +47,9 @@ export const InboxEvent = z.discriminatedUnion("type", [
   envelope("order.upserted", z.object({ orderId: Id, number: z.number().int(), status: OrderStatus, totalMinor: z.number().int() })),
   envelope("channel.health_changed", z.object({ channelId: Id, health: ChannelHealth })),
   envelope("handoff.requested", z.object({ conversationId: Id, reason: z.string(), contactName: z.string() })),
+  /** A WhatsApp template was created, synced or changed status/quality (webhook). */
+  envelope("whatsapp_template.updated", WhatsAppTemplate),
+  envelope("whatsapp_template.removed", z.object({ templateId: Id, channelConnectionId: Id })),
 ]);
 export type InboxEvent = z.infer<typeof InboxEvent>;
 

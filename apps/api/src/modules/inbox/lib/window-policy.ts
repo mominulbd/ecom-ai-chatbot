@@ -7,7 +7,7 @@ import { AppError } from "@ecom/shared";
  * - Messenger / Instagram: free-form replies only within 24 h of the customer's last message.
  *   The HUMAN_AGENT 7-day tag is L2 (separate App Review), so in L1 a closed window is a hard stop.
  * - WhatsApp: free-form only inside the 24 h customer service window; outside it only an approved
- *   template may be sent (template sending is not part of the agent composer in L1).
+ *   template may be sent (POST /conversations/:id/template-messages, which does not call this check).
  * - Private reply to a comment: exactly one, within 7 days of the comment (FB + IG).
  *
  * Pure functions (no I/O) so they are unit-testable and reusable by the worker.

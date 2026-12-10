@@ -29,6 +29,20 @@
       "when": 1796923314787,
       "tag": "0003_product_embeddings",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796926041950,
+      "tag": "0004_whatsapp_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796926050244,
+      "tag": "0005_whatsapp_templates_rls",
+      "breakpoints": true
     }
   ]
 }

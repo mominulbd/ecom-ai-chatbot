@@ -46,11 +46,11 @@ export function createOutboundProcessor(ctx: WorkerContext) {
         throw err;
       }
     }
-    if (data.kind !== "dm") {
+    if (data.kind !== "dm" && data.kind !== "whatsapp_template") {
       if (!data.commentId) throw new UnrecoverableError("commentId required for comment replies");
       return { status: await sendCommentReplyFromJob(ctx, job, token, ws, data.commentId, data.kind) };
     }
-    if (!data.messageId) throw new UnrecoverableError("messageId required for kind dm");
+    if (!data.messageId) throw new UnrecoverableError(`messageId required for kind ${data.kind}`);
     const messageId = data.messageId;
 
     // 1. Load + policy.
@@ -83,7 +83,15 @@ export function createOutboundProcessor(ctx: WorkerContext) {
       return { status: await fail(ctx, ws, msg.id, "AI_PAUSED", "AI paused before send") };
     }
 
-    const decision = evaluateWindow({ channel: conv.channel, kind: "dm", senderType: msg.senderType, lastCustomerMessageAt: conv.lastCustomerMessageAt });
+    // Approved WhatsApp templates (agent "Send template") may go out regardless of the 24h window.
+    const isTemplate = msg.content.type === "template";
+    const decision = evaluateWindow({
+      channel: conv.channel,
+      kind: "dm",
+      senderType: msg.senderType,
+      lastCustomerMessageAt: conv.lastCustomerMessageAt,
+      template: isTemplate,
+    });
     if (!decision.allowed) return { status: await fail(ctx, ws, msg.id, "CHANNEL_WINDOW_CLOSED", decision.reason) };
 
     // 2. Rate limit (per connection). Delays don't consume an attempt.
@@ -157,10 +165,14 @@ async function sendCommentReplyFromJob(
   return sendPrivateReply(ctx, job, token, ws, commentId, c.privateReplyText, c.privateReplyBy ?? "agent", "app");
 }
 
-/** Signed GET urls for rehosted attachments so Meta can fetch them. */
+/** Signed GET urls for rehosted attachments (and template header media) so Meta can fetch them. */
 async function signedMediaUrls(ctx: WorkerContext, ws: string, content: MessageContent): Promise<Record<string, string>> {
-  if (content.type !== "media") return {};
-  const ids = content.attachments.map((a) => a.mediaAssetId).filter((id): id is string => !!id);
+  const ids =
+    content.type === "media"
+      ? content.attachments.map((a) => a.mediaAssetId).filter((id): id is string => !!id)
+      : content.type === "template" && content.headerMediaAssetId
+        ? [content.headerMediaAssetId]
+        : [];
   if (ids.length === 0) return {};
   const rows = await withWorkspace(ctx.db, ws, (tx) =>
     tx

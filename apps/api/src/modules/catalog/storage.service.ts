@@ -57,6 +57,16 @@ export class StorageService implements OnApplicationShutdown {
     }
   }
 
+  /** Reads a whole object into memory (small files only: template samples). Throws when larger than `maxBytes`. */
+  async getBytes(key: string, maxBytes: number): Promise<{ body: Uint8Array; contentType: string | null }> {
+    const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key }));
+    const size = Number(res.ContentLength ?? 0);
+    if (size > maxBytes) throw new Error(`object ${key} is larger than ${maxBytes} bytes`);
+    const body = res.Body ? await res.Body.transformToByteArray() : new Uint8Array();
+    if (body.byteLength > maxBytes) throw new Error(`object ${key} is larger than ${maxBytes} bytes`);
+    return { body, contentType: res.ContentType ?? null };
+  }
+
   async delete(key: string): Promise<void> {
     try {
       await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: key }));

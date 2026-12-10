@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TemplateSendParameters, WaTemplateCategory, WaTemplateComponents } from "./whatsapp-templates.js";
 
 /**
  * Channel-agnostic message content stored in messages.content (jsonb) and returned to the UI.
@@ -48,7 +49,24 @@ export const MessageContent = z.discriminatedUnion("type", [
   }),
   z.object({ type: z.literal("postback"), title: z.string(), payload: z.string() }),
   z.object({ type: z.literal("location"), latitude: z.number(), longitude: z.number(), label: z.string().nullable() }),
-  z.object({ type: z.literal("template"), name: z.string(), language: z.string(), text: z.string().nullable() }),
+  /**
+   * WhatsApp template message. `text` is the filled-in plain text. Templates sent from the app also carry the
+   * template id, the snapshot of its components and the send-time parameters (the worker builds the Graph payload
+   * from them); `headerMediaAssetId` is the image/video/document header (signed when sending).
+   */
+  z.object({
+    type: z.literal("template"),
+    name: z.string(),
+    language: z.string(),
+    text: z.string().nullable(),
+    templateId: z.uuid().optional(),
+    category: WaTemplateCategory.optional(),
+    components: WaTemplateComponents.optional(),
+    parameters: TemplateSendParameters.optional(),
+    headerMediaAssetId: z.uuid().nullable().optional(),
+    /** Signed header media URL, filled in by the worker right before the send (never stored). */
+    headerMediaUrl: z.string().nullable().optional(),
+  }),
   /** Internal system line in the thread ("AI handed over to a human", "Assigned to Rahim"). */
   z.object({ type: z.literal("event"), event: z.string(), params: z.record(z.string(), z.string()).optional() }),
   z.object({ type: z.literal("unsupported"), providerType: z.string(), text: z.string().nullable() }),

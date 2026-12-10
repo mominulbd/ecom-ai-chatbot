@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import type { ChannelHealth } from "@ecom/contracts";
+import type { ChannelHealth, WaTemplateComponents } from "@ecom/contracts";
 import { createdAt, pk, timestamps, tsz } from "./_helpers.js";
-import { channelStatus, channelType, dataDeletionSource, dataDeletionStatus, webhookProvider, webhookStatus } from "./enums.js";
+import { channelStatus, channelType, dataDeletionSource, dataDeletionStatus, waTemplateCategory, waTemplateStatus, webhookProvider, webhookStatus } from "./enums.js";
 import { users } from "./auth.js";
 import { workspaces } from "./tenancy.js";
 
@@ -52,6 +52,45 @@ export const channelConnections = pgTable(
       .on(t.type, t.externalId)
       .where(sql`${t.disconnectedAt} is null`),
     index("channel_external_idx").on(t.externalId),
+  ],
+);
+
+/**
+ * WhatsApp message templates (one row per connection + name + language). Templates belong to the WABA on Meta's side;
+ * the row is tied to the phone-number connection it was created or synced through. Kept up to date by
+ * message_template_status_update / message_template_quality_update webhooks and a periodic sync.
+ * `components` is the contracts WaTemplateComponents shape (not Meta's raw JSON).
+ */
+export const whatsappTemplates = pgTable(
+  "whatsapp_templates",
+  {
+    id: pk(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    channelConnectionId: uuid("channel_connection_id")
+      .notNull()
+      .references(() => channelConnections.id, { onDelete: "cascade" }),
+    wabaId: text("waba_id").notNull(),
+    metaTemplateId: text("meta_template_id").notNull(),
+    name: text("name").notNull(),
+    language: text("language").notNull(),
+    category: waTemplateCategory("category").notNull(),
+    status: waTemplateStatus("status").notNull().default("PENDING"),
+    rejectedReason: text("rejected_reason"),
+    /** GREEN | YELLOW | RED | UNKNOWN */
+    qualityRating: text("quality_rating").notNull().default("UNKNOWN"),
+    components: jsonb("components").$type<WaTemplateComponents>().notNull(),
+    createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
+    statusUpdatedAt: tsz("status_updated_at"),
+    lastSyncedAt: tsz("last_synced_at"),
+    ...timestamps(),
+  },
+  (t) => [
+    uniqueIndex("wa_template_conn_name_lang_uq").on(t.channelConnectionId, t.name, t.language),
+    index("wa_template_ws_conn_status_idx").on(t.workspaceId, t.channelConnectionId, t.status),
+    /** Webhook lookups (cross-tenant, by Meta id). */
+    index("wa_template_meta_id_idx").on(t.metaTemplateId),
   ],
 );
 

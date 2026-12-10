@@ -9,7 +9,7 @@ export * from "./platform.js";
 export * from "./relations.js";
 
 /**
- * Tables protected by row-level security (tenant tables). Must match migrations/*_rls_policies.sql.
+ * Tables protected by row-level security (tenant tables). Must match the RLS migrations (0002_rls_policies.sql + later *_rls.sql).
  * Global/platform tables (users, sessions, accounts, verifications, workspaces, members, invitations,
  * platform_admins, impersonation_sessions, webhook_events, data_deletion_requests, model_prices,
  * feature_flags, feature_flag_overrides, tutorials) are NOT in this list: access is enforced in code.
@@ -43,4 +43,5 @@ export const RLS_TABLES = [
   "llm_usage",
   "usage_counters",
   "outbox_events",
+  "whatsapp_templates",
 ] as const;

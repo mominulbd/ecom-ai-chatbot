@@ -33,6 +33,7 @@ import { HomeModule } from "./modules/home/home.module.js";
 import { TutorialsModule } from "./modules/tutorials/tutorials.module.js";
 import { AdminModule } from "./modules/admin/admin.module.js";
 import { UsageModule } from "./modules/usage/usage.module.js";
+import { WhatsAppTemplatesModule } from "./modules/whatsapp-templates/whatsapp-templates.module.js";
 
 @Module({
   imports: [
@@ -65,6 +66,7 @@ import { UsageModule } from "./modules/usage/usage.module.js";
     TutorialsModule,
     AdminModule,
     UsageModule,
+    WhatsAppTemplatesModule,
   ],
   providers: [
     // Guard order matters: authenticate -> platform admin -> workspace/roles.

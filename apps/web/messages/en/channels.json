@@ -80,7 +80,8 @@
     "resubscribe": "Fix webhooks",
     "reconnect": "Reconnect",
     "rename": "Rename",
-    "disconnect": "Disconnect"
+    "disconnect": "Disconnect",
+    "templates": "Templates"
   },
   "rename": {
     "title": "Rename channel",
@@ -204,5 +205,268 @@
     "healthFailed": "Health check failed",
     "renamed": "Name saved",
     "popupBlocked": "Your browser blocked the popup. Redirecting instead…"
+  },
+  "templates": {
+    "title": "WhatsApp templates",
+    "breadcrumb": "Channels",
+    "channelLabel": "WhatsApp number",
+    "description": "Approved message templates let you message customers on WhatsApp after the 24-hour reply window closes.",
+    "readOnly": "Only owners and admins can create or delete templates. Everyone can send approved templates from the inbox.",
+    "preview": {
+      "document": "Document",
+      "image": "Image",
+      "empty": "Your message preview appears here",
+      "copyCode": "Copy code",
+      "seeAll": "See all options",
+      "business": "Your business",
+      "businessAccount": "Business account",
+      "today": "Today"
+    },
+    "status": {
+      "PENDING": "In review",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "PAUSED": "Paused",
+      "DISABLED": "Disabled",
+      "FLAGGED": "Flagged",
+      "IN_APPEAL": "In appeal",
+      "PENDING_DELETION": "Deleting",
+      "DELETED": "Deleted",
+      "ARCHIVED": "Archived",
+      "LIMIT_EXCEEDED": "Limit reached"
+    },
+    "quality": {
+      "GREEN": "High quality",
+      "YELLOW": "Medium quality",
+      "RED": "Low quality",
+      "UNKNOWN": "Quality not rated yet",
+      "hint": {
+        "GREEN": "Customers respond well to this template.",
+        "YELLOW": "Some customers blocked or reported this template. Review the wording.",
+        "RED": "Many customers blocked or reported this template. Meta may pause it.",
+        "UNKNOWN": "Meta rates quality after the template has been sent to enough customers."
+      }
+    },
+    "category": {
+      "MARKETING": "Marketing",
+      "UTILITY": "Utility",
+      "AUTHENTICATION": "Authentication"
+    },
+    "header": {
+      "formats": {
+        "TEXT": "Text",
+        "IMAGE": "Image",
+        "VIDEO": "Video",
+        "DOCUMENT": "Document"
+      }
+    },
+    "reasons": {
+      "ABUSIVE_CONTENT": "Meta found content that breaks its policies.",
+      "INCORRECT_CATEGORY": "The category does not match the content. Try Marketing for promotional messages.",
+      "INVALID_FORMAT": "The format is not valid, for example misplaced variables or missing examples.",
+      "SCAM": "Meta flagged the template as possibly misleading.",
+      "TAG_CONTENT_MISMATCH": "The language or category does not match the content.",
+      "PROMOTIONAL": "Promotional content is not allowed in a utility template."
+    },
+    "toasts": {
+      "synced": "Templates synced from Meta",
+      "syncedDetail": "{created} new, {updated} updated, {removed} removed",
+      "syncFailed": "Couldn't sync templates",
+      "deleted": "Template {name} deleted",
+      "deleteFailed": "Couldn't delete the template"
+    },
+    "actions": {
+      "sync": "Sync from Meta",
+      "create": "New template",
+      "syncExisting": "Import existing templates",
+      "delete": "Delete template",
+      "preview": "Open {name}",
+      "menu": "Template actions",
+      "open": "View details"
+    },
+    "noChannel": {
+      "title": "Connect WhatsApp first",
+      "description": "Templates belong to a WhatsApp Business account. Connect your WhatsApp number to create and send them.",
+      "action": "Go to channels"
+    },
+    "intro": {
+      "title": "How templates work",
+      "body": "Create a template, Meta reviews it (usually within minutes, at most 24 hours), and once approved your team can send it from the inbox at any time. Marketing templates are charged at a higher rate by Meta than utility templates."
+    },
+    "summary": {
+      "approved": "Approved",
+      "pending": "In review",
+      "rejected": "Rejected",
+      "attention": "Needs attention"
+    },
+    "list": {
+      "title": "Templates",
+      "description": "Status updates arrive from Meta automatically.",
+      "filterLabel": "Filter by status",
+      "filters": {
+        "all": "All",
+        "attention": "Needs attention"
+      },
+      "search": "Search templates",
+      "emptyTitle": "No templates yet",
+      "emptyDescription": "Create your first template, or import the ones already in your WhatsApp Business account.",
+      "noMatch": "No templates match this filter",
+      "variables": "Variables: {count}",
+      "buttons": "Buttons: {count}",
+      "updated": "Updated {time}"
+    },
+    "detail": {
+      "description": "How customers see this template on WhatsApp.",
+      "reasonTitle": "Reason from Meta",
+      "unsupported": "This template uses parts that Ecom AI Chat can't send yet (for example carousels or named variables). It is shown for reference only.",
+      "variables": "Variables",
+      "updated": "Last updated",
+      "createdBy": "Created by",
+      "createdOutside": "Created outside Ecom AI Chat",
+      "lastSynced": "Last synced",
+      "metaId": "Meta template ID",
+      "waba": "WhatsApp Business account"
+    },
+    "delete": {
+      "title": "Delete {name}?",
+      "description": "The template is deleted on Meta for every language and can no longer be sent.",
+      "nameReuse": "Meta does not let you reuse a deleted template name for 30 days.",
+      "confirm": "Delete template"
+    },
+    "validation": {
+      "invalid": "This value is not valid",
+      "required": "Required",
+      "too_long": "Too long",
+      "name_format": "Use lowercase letters, numbers and underscores only",
+      "invalid_language": "Choose a language",
+      "variables_must_be_numbers": "Variables must be numbers, like the ones Add variable inserts",
+      "variables_not_sequential": "Number variables in order, starting from 1",
+      "variables_malformed": "A variable is not closed properly. Each needs two opening and two closing curly braces.",
+      "header_one_variable": "The header can have at most one variable",
+      "example_required": "Add an example value",
+      "examples_count_mismatch": "Add one example for each variable",
+      "variable_at_edge": "The text can't start or end with a variable",
+      "adjacent_variables": "Put words between variables",
+      "too_many_variables": "Too many variables for this much text. Add more words.",
+      "footer_no_variables": "The footer can't contain variables",
+      "too_many_quick_replies": "At most 10 quick reply buttons",
+      "too_many_url_buttons": "At most 2 website buttons",
+      "too_many_phone_buttons": "At most 1 call button",
+      "quick_replies_not_grouped": "Keep quick reply buttons together",
+      "duplicate_button_text": "Each button needs a different label",
+      "invalid_url": "Enter a full web address starting with https://",
+      "url_variable_at_end": "The variable must be at the end of the address",
+      "authentication_not_supported": "Authentication templates can't be created here",
+      "otp_only_authentication": "Code buttons are only for authentication templates",
+      "unsupported_components": "This template has parts that can't be sent",
+      "invalid_phone": "Enter the number with country code, for example +8801XXXXXXXXX",
+      "media_not_ready": "The file is still uploading or failed. Upload it again.",
+      "media_format_mismatch": "This file type doesn't match the header type",
+      "media_too_large": "The file is too large",
+      "count_mismatch": "Fill every variable",
+      "param_whitespace": "Values can't contain line breaks, tabs or more than 4 spaces in a row"
+    },
+    "form": {
+      "title": "New template",
+      "description": "Write the message, add example values and submit it to Meta for review.",
+      "noAccess": "Only owners and admins can create templates",
+      "optional": "Optional",
+      "required": "Required",
+      "addVariable": "Add variable",
+      "exampleHint": "Meta reviewers see this example",
+      "preview": "Live preview",
+      "allowCategoryChange": "Let Meta correct the category",
+      "allowCategoryChangeHint": "If Meta decides the category is wrong it changes it instead of rejecting the template.",
+      "fixErrors": "Fix the highlighted fields before submitting",
+      "submit": "Submit for review",
+      "reviewNote": "Meta usually reviews within minutes. You'll see the result here and in the templates list.",
+      "submitted": "{name} submitted for review",
+      "submittedHint": "We'll update the status as soon as Meta responds.",
+      "submitFailed": "Couldn't submit the template",
+      "basics": {
+        "title": "Basics",
+        "description": "The name is only visible to your team. It can't be changed later.",
+        "channel": "WhatsApp number",
+        "name": "Template name",
+        "nameHint": "Lowercase letters, numbers and underscores",
+        "language": "Language",
+        "languageHint": "Write the message in this language",
+        "category": "Category",
+        "categoryHint": {
+          "UTILITY": "Order updates, delivery, payment reminders. Must not promote anything.",
+          "MARKETING": "Offers, new products, campaigns. Costs more per message."
+        },
+        "authNote": "Authentication (one-time code) templates are not supported."
+      },
+      "languages": {
+        "bn": "Bangla",
+        "en": "English",
+        "en_US": "English (US)",
+        "en_GB": "English (UK)",
+        "hi": "Hindi",
+        "ur": "Urdu",
+        "ar": "Arabic"
+      },
+      "header": {
+        "title": "Header",
+        "description": "A title line, or an image, video or document above the message.",
+        "none": "None",
+        "text": "Header text",
+        "textHint": "Up to {max} characters, one variable at most",
+        "example": "Example for the variable",
+        "sampleTitle": "Upload a sample file",
+        "sampleHint": {
+          "IMAGE": "JPEG or PNG, up to 5 MB. Meta reviewers see this sample.",
+          "VIDEO": "MP4, up to 16 MB. Meta reviewers see this sample.",
+          "DOCUMENT": "PDF, up to 100 MB. Meta reviewers see this sample."
+        },
+        "upload": "Upload",
+        "replace": "Replace",
+        "uploadFailed": "Couldn't upload the file"
+      },
+      "body": {
+        "title": "Message",
+        "description": "The main text. Use variables for details that change, like the customer name or order number.",
+        "sample": "text",
+        "bold": "Bold",
+        "italic": "Italic",
+        "strike": "Strikethrough",
+        "placeholder": "Hi, your order has been shipped and will arrive within 2 days.",
+        "examplesTitle": "Example values",
+        "examplesHint": "Meta needs a realistic example for every variable to approve the template.",
+        "examplePlaceholder": "Example value",
+        "variablesHint": "Tip: use Add variable to insert details that change for each customer."
+      },
+      "footer": {
+        "title": "Footer",
+        "description": "A short grey line under the message.",
+        "hint": "Up to {max} characters, no variables",
+        "placeholder": "Reply STOP to unsubscribe"
+      },
+      "buttons": {
+        "title": "Buttons",
+        "description": "Let customers reply with one tap, open your website or call you.",
+        "add": "Add button",
+        "types": {
+          "QUICK_REPLY": "Quick reply",
+          "URL": "Visit website",
+          "PHONE_NUMBER": "Call phone number"
+        },
+        "empty": "No buttons. Templates work fine without them.",
+        "remove": "Remove button",
+        "text": "Button label",
+        "url": "Website address",
+        "phone": "Phone number",
+        "phoneHint": "With country code",
+        "dynamic": "Add a variable at the end of the address (for example an order number)",
+        "dynamicExample": "Example for the end of the address",
+        "limits": "Up to {total} buttons: at most {url} website buttons and {phone} call button.",
+        "placeholders": {
+          "QUICK_REPLY": "Yes, confirm",
+          "URL": "Track order",
+          "PHONE_NUMBER": "Call us"
+        }
+      }
+    }
   }
 }

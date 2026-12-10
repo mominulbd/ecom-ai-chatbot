@@ -31,7 +31,11 @@ export const InboundEventJob = z.object({
 export type InboundEventJob = z.infer<typeof InboundEventJob>;
 
 /** Send one already-persisted outbound message (messages row, delivery_status=queued). */
-export const OutboundSendKind = z.enum(["dm", "comment_public_reply", "comment_private_reply", "comment_hide"]);
+/**
+ * "whatsapp_template": an approved WhatsApp template (messages.content.type = "template"). Allowed outside the 24 h
+ * customer service window; the worker builds the Graph `template` payload from the stored parameters.
+ */
+export const OutboundSendKind = z.enum(["dm", "whatsapp_template", "comment_public_reply", "comment_private_reply", "comment_hide"]);
 export type OutboundSendKind = z.infer<typeof OutboundSendKind>;
 export const OutboundSendJob = z.object({
   workspaceId: Id,

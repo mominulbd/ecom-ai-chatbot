@@ -6,6 +6,7 @@
  */
 export * from "./client.js";
 export * from "./defaults.js";
+export * from "./whatsapp-templates.js";
 export * as schema from "./schema/index.js";
 export * from "./schema/index.js";
 export { sql, eq, and, or, not, inArray, notInArray, isNull, isNotNull, desc, asc, gt, gte, lt, lte, ne, ilike, like, count, sum, max, min, exists } from "drizzle-orm";

@@ -1,6 +1,18 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { Attachment, Message, MessageContent, MessageListQuery, MessagePage, MessagingChannel, SendMessageBody } from "@ecom/contracts";
-import { and, channelConnections, conversations, eq, inArray, mediaAssets, messages, sql, type Tx } from "@ecom/db";
+import {
+  checkTemplateParameters,
+  renderTemplateText,
+  type Attachment,
+  type Message,
+  type MessageContent,
+  type MessageListQuery,
+  type MessagePage,
+  type MessagingChannel,
+  type OutboundSendKind,
+  type SendMessageBody,
+  type SendTemplateMessageBody,
+} from "@ecom/contracts";
+import { and, channelConnections, conversations, eq, inArray, mediaAssets, messages, sql, whatsappTemplates, type Tx } from "@ecom/db";
 import { AppError, type Logger } from "@ecom/shared";
 import { APP_LOGGER } from "../../config/config.module.js";
 import { QueueService } from "../../queue/queue.module.js";
@@ -50,13 +62,94 @@ export class MessagesService {
    * Retries with the same clientMessageId return the existing message (no duplicate send).
    */
   async send(conversationId: string, body: SendMessageBody): Promise<Message> {
+    const result = await this.persistAgentMessage(conversationId, body.clientMessageId, async (tx, conv) => {
+      assertAgentCanSend(conv.channel as MessagingChannel, conv.lastCustomerMessageAt);
+      return this.buildContent(tx, body);
+    });
+    if (!result.enqueue) return result.message;
+    return this.enqueue(result.message, result.channelConnectionId, PRIORITY.agent, `out-${result.message.id}`, "dm");
+  }
+
+  /**
+   * Agent sends an APPROVED WhatsApp template. Allowed regardless of the 24 h window (that is what templates are
+   * for). Stores the filled-in text plus the template snapshot and parameters; the worker builds the Graph payload.
+   */
+  async sendTemplate(conversationId: string, body: SendTemplateMessageBody): Promise<Message> {
+    const ws = this.tenant.workspaceId;
+    const result = await this.persistAgentMessage(conversationId, body.clientMessageId, async (tx, conv, channel) => {
+      if (conv.channel !== "whatsapp") {
+        throw new AppError("PRECONDITION_FAILED", "Templates can only be sent on WhatsApp", { details: { reason: "template_whatsapp_only" } });
+      }
+      const [tpl] = await tx
+        .select()
+        .from(whatsappTemplates)
+        .where(and(eq(whatsappTemplates.workspaceId, ws), eq(whatsappTemplates.id, body.templateId)))
+        .limit(1);
+      if (!tpl) throw AppError.notFound("WhatsAppTemplate", body.templateId);
+      if (tpl.channelConnectionId !== channel.id && tpl.wabaId !== channel.externalParentId) {
+        throw new AppError("PRECONDITION_FAILED", "The template belongs to another WhatsApp account", { details: { reason: "template_other_account" } });
+      }
+      if (tpl.status !== "APPROVED") {
+        throw new AppError("PRECONDITION_FAILED", `Template is ${tpl.status}; only approved templates can be sent`, {
+          details: { reason: "template_not_approved", status: tpl.status },
+        });
+      }
+      const components = tpl.components;
+      if ((components.unsupported ?? []).length > 0) {
+        throw new AppError("PRECONDITION_FAILED", "This template uses components the app cannot send", {
+          details: { reason: "template_unsupported", unsupported: components.unsupported },
+        });
+      }
+      const fieldErrors = checkTemplateParameters(components, body.parameters);
+      let headerMediaAssetId: string | null = null;
+      if (components.header && components.header.format !== "TEXT") {
+        headerMediaAssetId = body.headerMediaId ?? components.header.exampleMediaId ?? null;
+        const wanted = components.header.format === "IMAGE" ? "image" : components.header.format === "VIDEO" ? "video" : "file";
+        const [asset] = headerMediaAssetId
+          ? await tx
+              .select({ kind: mediaAssets.kind, status: mediaAssets.status })
+              .from(mediaAssets)
+              .where(and(eq(mediaAssets.workspaceId, ws), eq(mediaAssets.id, headerMediaAssetId)))
+              .limit(1)
+          : [];
+        if (!headerMediaAssetId) fieldErrors["headerMediaId"] = ["required"];
+        else if (!asset || asset.status !== "ready") fieldErrors["headerMediaId"] = ["media_not_ready"];
+        else if (asset.kind !== wanted) fieldErrors["headerMediaId"] = ["media_format_mismatch"];
+      }
+      if (Object.keys(fieldErrors).length > 0) throw AppError.validation(fieldErrors, "Template parameters do not match the template");
+      return {
+        type: "template",
+        name: tpl.name,
+        language: tpl.language,
+        text: renderTemplateText(components, body.parameters),
+        templateId: tpl.id,
+        category: tpl.category,
+        components,
+        parameters: body.parameters,
+        headerMediaAssetId,
+      } satisfies MessageContent;
+    });
+    if (!result.enqueue) return result.message;
+    return this.enqueue(result.message, result.channelConnectionId, PRIORITY.agent, `out-${result.message.id}`, "whatsapp_template");
+  }
+
+  /**
+   * Shared agent-send transaction. Persists the message (delivery_status = queued, idempotency key = clientMessageId)
+   * BEFORE the caller enqueues outbound.send, and takes the thread over from the AI. `prepare` enforces the policy
+   * and builds the content. Retries with the same clientMessageId return the existing message (no duplicate send).
+   */
+  private async persistAgentMessage(
+    conversationId: string,
+    clientMessageId: string,
+    prepare: (tx: Tx, conv: Awaited<ReturnType<ConversationsService["mustLock"]>>, channel: Awaited<ReturnType<MessagesService["channelFor"]>>) => Promise<MessageContent>,
+  ): Promise<{ message: Message; enqueue: boolean; channelConnectionId: string }> {
     const ws = this.tenant.workspaceId;
     const me = this.tenant.userId;
     const ctx = this.tenant.request;
     const canBeAssigned = this.tenant.workspace.memberId !== null;
-    const idempotencyKey = `agent:${body.clientMessageId}`;
+    const idempotencyKey = `agent:${clientMessageId}`;
 
-    const result = await this.tenant.run(async (tx) => {
+    return this.tenant.run(async (tx) => {
       const existing = await this.findByIdempotencyKey(tx, idempotencyKey);
       if (existing) {
         if (existing.conversationId !== conversationId) {
@@ -67,9 +160,7 @@ export class MessagesService {
 
       const conv = await this.conversationsService.mustLock(tx, conversationId);
       const channel = await this.channelFor(tx, conv.channelConnectionId);
-      assertAgentCanSend(conv.channel as MessagingChannel, conv.lastCustomerMessageAt);
-
-      const content = await this.buildContent(tx, body);
+      const content = await prepare(tx, conv, channel);
       const text = contentText(content);
       const now = new Date();
 
@@ -105,7 +196,7 @@ export class MessagesService {
           content,
           text,
           deliveryStatus: "queued",
-          clientMessageId: body.clientMessageId,
+          clientMessageId,
           idempotencyKey,
           sentAt: now,
         })
@@ -142,9 +233,6 @@ export class MessagesService {
       });
       return { message, enqueue: true, channelConnectionId: channel.id };
     });
-
-    if (!result.enqueue) return result.message;
-    return this.enqueue(result.message, result.channelConnectionId, PRIORITY.agent, `out-${result.message.id}`);
   }
 
   /** Re-queue a failed (or ambiguous "unknown") outbound message. The window is checked again. */
@@ -159,6 +247,7 @@ export class MessagesService {
           deliveryStatus: messages.deliveryStatus,
           channelConnectionId: messages.channelConnectionId,
           sendAttempts: messages.sendAttempts,
+          contentType: sql<string>`${messages.content} ->> 'type'`,
         })
         .from(messages)
         .where(and(eq(messages.workspaceId, ws), eq(messages.conversationId, conversationId), eq(messages.id, messageId)))
@@ -174,7 +263,8 @@ export class MessagesService {
       }
       const conv = await this.conversationsService.mustLock(tx, conversationId);
       await this.channelFor(tx, msg.channelConnectionId);
-      assertAgentCanSend(conv.channel as MessagingChannel, conv.lastCustomerMessageAt);
+      // Approved WhatsApp templates are allowed outside the window.
+      if (msg.contentType !== "template") assertAgentCanSend(conv.channel as MessagingChannel, conv.lastCustomerMessageAt);
 
       const updated = await tx
         .update(messages)
@@ -198,9 +288,10 @@ export class MessagesService {
         channelConnectionId: msg.channelConnectionId,
         priority: msg.senderType === "agent" ? PRIORITY.agent : PRIORITY.ai,
         attempt: msg.sendAttempts,
+        kind: (msg.contentType === "template" ? "whatsapp_template" : "dm") as OutboundSendKind,
       };
     });
-    return this.enqueue(result.message, result.channelConnectionId, result.priority, `out-${messageId}-retry-${result.attempt}-${Date.now()}`);
+    return this.enqueue(result.message, result.channelConnectionId, result.priority, `out-${messageId}-retry-${result.attempt}-${Date.now()}`, result.kind);
   }
 
   /* -------------------------------- helpers -------------------------------- */
@@ -222,7 +313,12 @@ export class MessagesService {
   /** The conversation's channel must be connected and authorized. */
   private async channelFor(tx: Tx, channelConnectionId: string) {
     const [ch] = await tx
-      .select({ id: channelConnections.id, status: channelConnections.status, disconnectedAt: channelConnections.disconnectedAt })
+      .select({
+        id: channelConnections.id,
+        status: channelConnections.status,
+        disconnectedAt: channelConnections.disconnectedAt,
+        externalParentId: channelConnections.externalParentId,
+      })
       .from(channelConnections)
       .where(and(eq(channelConnections.workspaceId, this.tenant.workspaceId), eq(channelConnections.id, channelConnectionId)))
       .limit(1);
@@ -285,12 +381,12 @@ export class MessagesService {
    * Enqueues outbound.send after commit. If Redis is unavailable the message is marked failed
    * (the UI offers "retry") instead of staying queued forever.
    */
-  private async enqueue(message: Message, channelConnectionId: string, priority: number, jobId: string): Promise<Message> {
+  private async enqueue(message: Message, channelConnectionId: string, priority: number, jobId: string, kind: OutboundSendKind): Promise<Message> {
     const ws = this.tenant.workspaceId;
     try {
       await this.queues.add(
         "outbound.send",
-        { workspaceId: ws, messageId: message.id, conversationId: message.conversationId, channelConnectionId, priority, kind: "dm" },
+        { workspaceId: ws, messageId: message.id, conversationId: message.conversationId, channelConnectionId, priority, kind },
         { jobId, priority },
       );
       return message;

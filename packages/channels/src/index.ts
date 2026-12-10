@@ -26,11 +26,12 @@ export * from "./graph.js";
 export * from "./webhook.js";
 export * from "./oauth.js";
 export * from "./health.js";
+export * from "./templates.js";
 export * from "./adapters/types.js";
 export { MessengerAdapter } from "./adapters/messenger.js";
 export { InstagramAdapter } from "./adapters/instagram.js";
 export { FacebookCommentsAdapter } from "./adapters/fb-comments.js";
-export { WhatsAppAdapter } from "./adapters/whatsapp.js";
+export { WhatsAppAdapter, TEMPLATE_FIELDS, type CreateTemplateInput, type CreateTemplateResult, type SendTemplateInput, type TemplatePage } from "./adapters/whatsapp.js";
 
 export interface MetaChannels {
   graph: GraphClient;

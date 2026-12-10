@@ -4,7 +4,7 @@
  *
  * - Messenger / Instagram: free-form messages within 24h of the customer's last message. A human agent may reply up
  *   to 7 days with the HUMAN_AGENT tag. AI and automation never use the tag.
- * - WhatsApp: free-form only within 24h; outside it only approved templates (not in L1), so the send is denied.
+ * - WhatsApp: free-form only within 24h; outside it only approved templates (`template: true` is always allowed).
  * - Comment private reply: exactly one DM per comment, within 7 days of the comment.
  * - Comment public reply: no window.
  */
@@ -38,6 +38,8 @@ export interface WindowInput {
   /** For comment private replies. */
   commentedAt?: Date | null;
   privateReplyAlreadySent?: boolean;
+  /** An approved WhatsApp template (content.type "template"). */
+  template?: boolean;
 }
 
 export function windowExpiresAt(lastCustomerMessageAt: Date | null): Date | null {
@@ -68,6 +70,10 @@ export function evaluateWindow(input: WindowInput): WindowDecision {
 
   // Direct messages.
   if (input.channel === "fb_comments") return { allowed: false, reason: "unsupported_channel", expiresAt: null };
+  // Approved WhatsApp templates are the one thing allowed outside (or before) the customer service window.
+  if (input.template) {
+    return input.channel === "whatsapp" ? { allowed: true, tag: null, expiresAt: null } : { allowed: false, reason: "unsupported_channel", expiresAt: null };
+  }
   const last = input.lastCustomerMessageAt;
   if (!last) return { allowed: false, reason: "no_customer_message", expiresAt: null };
   const elapsed = now.getTime() - last.getTime();

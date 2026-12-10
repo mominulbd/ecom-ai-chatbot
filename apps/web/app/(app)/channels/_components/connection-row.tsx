@@ -1,11 +1,14 @@
 "use client";
 
 import type { ChannelConnection } from "@ecom/contracts";
-import { Activity, Copy, MoreHorizontal, PencilLine, Plug, RefreshCw, Sparkles, Unplug, Webhook } from "lucide-react";
+import { Activity, Copy, MessageSquareText, MoreHorizontal, PencilLine, Plug, RefreshCw, Sparkles, Unplug, Webhook } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button-variants";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -54,6 +57,8 @@ export function ConnectionRow({
   const needsReauth = channel.status === "needs_reauth";
   const issues = channel.health.checks.filter((c) => c.status === "fail" || c.status === "warn").length;
   const lastEventAt = channel.health.lastEventAt;
+  const router = useRouter();
+  const templatesHref = `/channels/whatsapp/templates?channel=${channel.id}`;
 
   const copyId = async () => {
     try {
@@ -116,6 +121,13 @@ export function ConnectionRow({
           </Button>
         ) : null}
 
+        {channel.type === "whatsapp" ? (
+          <Link href={templatesHref} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+            <MessageSquareText className="text-ch-whatsapp" />
+            <span className="hidden sm:inline">{t("actions.templates")}</span>
+          </Link>
+        ) : null}
+
         <div className="flex items-center gap-2 rounded-lg border border-line bg-surface px-2.5 py-1.5">
           <Sparkles className={cn("size-3.5", channel.aiEnabled ? "text-ai" : "text-fg-tertiary")} />
           <span className="hidden text-xs font-medium text-fg-secondary sm:inline">{t("list.ai")}</span>
@@ -144,6 +156,11 @@ export function ConnectionRow({
             <DropdownMenuItem onSelect={onCheck} icon={<RefreshCw />}>
               {t("actions.checkNow")}
             </DropdownMenuItem>
+            {channel.type === "whatsapp" ? (
+              <DropdownMenuItem onSelect={() => router.push(templatesHref)} icon={<MessageSquareText />}>
+                {t("actions.templates")}
+              </DropdownMenuItem>
+            ) : null}
             {canManage ? (
               <>
                 <DropdownMenuItem onSelect={onResubscribe} icon={<Webhook />}>

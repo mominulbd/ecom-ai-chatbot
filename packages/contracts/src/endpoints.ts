@@ -11,6 +11,7 @@ import * as O from "./orders.js";
 import * as Ai from "./ai.js";
 import * as H from "./home.js";
 import * as Ad from "./admin.js";
+import * as Wt from "./whatsapp-templates.js";
 
 export const API_BASE_PATH = "/api/v1";
 export const ADMIN_BASE_PATH = "/api/v1/admin";
@@ -176,6 +177,47 @@ export const endpoints = {
     response: Ch.ConnectResult,
   }),
 
+  /* ---------------------------- whatsapp templates --------------------------- */
+  /** Any member (agents pick templates to send); managers create, sync and delete. */
+  listWhatsAppTemplates: ep({
+    method: "GET",
+    path: "/whatsapp/templates",
+    access: "workspace",
+    query: Wt.WhatsAppTemplateListQuery,
+    response: Wt.WhatsAppTemplatesResponse,
+  }),
+  getWhatsAppTemplate: ep({
+    method: "GET",
+    path: "/whatsapp/templates/:templateId",
+    access: "workspace",
+    params: Wt.WhatsAppTemplateParams,
+    response: Wt.WhatsAppTemplate,
+  }),
+  createWhatsAppTemplate: ep({
+    method: "POST",
+    path: "/whatsapp/templates",
+    access: "workspace",
+    roles: MANAGERS,
+    body: Wt.CreateWhatsAppTemplateBody,
+    response: Wt.WhatsAppTemplate,
+  }),
+  syncWhatsAppTemplates: ep({
+    method: "POST",
+    path: "/whatsapp/templates/sync",
+    access: "workspace",
+    roles: MANAGERS,
+    body: Wt.SyncWhatsAppTemplatesBody,
+    response: Wt.SyncWhatsAppTemplatesResponse,
+  }),
+  deleteWhatsAppTemplate: ep({
+    method: "DELETE",
+    path: "/whatsapp/templates/:templateId",
+    access: "workspace",
+    roles: MANAGERS,
+    params: Wt.WhatsAppTemplateParams,
+    response: OkResponse,
+  }),
+
   /* ------------------------------ meta callbacks ---------------------------- */
   metaDataDeletion: ep({ method: "POST", path: "/meta/data-deletion", access: "public", body: Ch.MetaSignedRequestBody, response: Ch.MetaDataDeletionResponse }),
   metaDeauthorize: ep({ method: "POST", path: "/meta/deauthorize", access: "public", body: Ch.MetaSignedRequestBody, response: OkResponse }),
@@ -205,6 +247,15 @@ export const endpoints = {
     access: "workspace",
     params: I.ConversationParams,
     body: I.SendMessageBody,
+    response: I.Message,
+  }),
+  /** WhatsApp only: an APPROVED template, allowed outside the 24 h window. Takes over from the AI like a reply. */
+  sendTemplateMessage: ep({
+    method: "POST",
+    path: "/conversations/:conversationId/template-messages",
+    access: "workspace",
+    params: I.ConversationParams,
+    body: Wt.SendTemplateMessageBody,
     response: I.Message,
   }),
   retryMessage: ep({

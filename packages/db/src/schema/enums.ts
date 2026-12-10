@@ -11,6 +11,21 @@ export const impersonationMode = pgEnum("impersonation_mode", ["read_only", "wri
 export const channelType = pgEnum("channel_type", ["messenger", "instagram", "whatsapp", "fb_comments"]);
 export const channelStatus = pgEnum("channel_status", ["active", "needs_reauth", "error", "disconnected"]);
 export const webhookProvider = pgEnum("webhook_provider", ["meta_page", "meta_instagram", "meta_whatsapp"]);
+export const waTemplateCategory = pgEnum("wa_template_category", ["MARKETING", "UTILITY", "AUTHENTICATION"]);
+/** Mirrors WaTemplateStatus in @ecom/contracts (whatsapp-templates.ts). */
+export const waTemplateStatus = pgEnum("wa_template_status", [
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+  "PAUSED",
+  "DISABLED",
+  "FLAGGED",
+  "IN_APPEAL",
+  "PENDING_DELETION",
+  "DELETED",
+  "ARCHIVED",
+  "LIMIT_EXCEEDED",
+]);
 export const webhookStatus = pgEnum("webhook_status", ["received", "processing", "processed", "failed", "ignored"]);
 
 export const conversationStatus = pgEnum("conversation_status", ["open", "pending", "closed"]);

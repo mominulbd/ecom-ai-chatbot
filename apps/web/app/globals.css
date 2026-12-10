@@ -13,6 +13,7 @@
  *   accent     → bg-ai, bg-ai-subtle, text-ai-text     (violet — AI features ONLY)
  *   status/*   → success | warning | danger | info  (+ -subtle, -text; danger-hover)
  *   channel/*  → ch-messenger, ch-facebook, ch-instagram, ch-whatsapp, ch-tiktok, ch-tiktok-red, ch-tiktok-cyan
+ *   wa/*       → wa-wallpaper, wa-bubble, wa-text, wa-meta, wa-link, wa-divider (WhatsApp template preview mock only)
  *   sidebar/*  → bg-sidebar, bg-sidebar-elevated, border-sidebar-line, text-sidebar-label,
  *                bg-nav-hover, bg-nav-active, bg-nav-accent, text-nav-text-active, bg-nav-count
  *
@@ -105,6 +106,14 @@
   --channel-whatsapp: var(--channel-whatsapp-base);
   --channel-tiktok: var(--channel-tiktok-base);
 
+  /* WhatsApp chat mock (template previews): WhatsApp's own light palette. */
+  --wa-wallpaper: #efeae2;
+  --wa-bubble: #ffffff;
+  --wa-text: #111b21;
+  --wa-meta: #667781;
+  --wa-link: #027eb5;
+  --wa-divider: #e9edef;
+
   --control-track-off: #cbd5e1;
   --control-knob: #ffffff;
 
@@ -132,6 +141,12 @@
 /* Semantic — Dark                                                     */
 /* ------------------------------------------------------------------ */
 [data-theme="dark"] {
+  --wa-wallpaper: #0b141a;
+  --wa-bubble: #202c33;
+  --wa-text: #e9edef;
+  --wa-meta: #8696a0;
+  --wa-link: #53bdeb;
+  --wa-divider: #2a3942;
   color-scheme: dark;
 
   --bg-canvas: #020617;
@@ -264,6 +279,13 @@
   --color-ch-tiktok: var(--channel-tiktok);
   --color-ch-tiktok-red: var(--channel-tiktok-red);
   --color-ch-tiktok-cyan: var(--channel-tiktok-cyan);
+
+  --color-wa-wallpaper: var(--wa-wallpaper);
+  --color-wa-bubble: var(--wa-bubble);
+  --color-wa-text: var(--wa-text);
+  --color-wa-meta: var(--wa-meta);
+  --color-wa-link: var(--wa-link);
+  --color-wa-divider: var(--wa-divider);
 
   --color-track-off: var(--control-track-off);
   --color-knob: var(--control-knob);

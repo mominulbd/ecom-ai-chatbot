@@ -4,6 +4,7 @@
  */
 export * from "./common.js";
 export * from "./geo.js";
+export * from "./whatsapp-templates.js";
 export * from "./messages.js";
 export * from "./auth.js";
 export * from "./workspaces.js";

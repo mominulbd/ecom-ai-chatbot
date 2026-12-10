@@ -8,6 +8,7 @@
  * Unknown shapes never throw: they are counted in `ignored` so new Meta fields don't break ingestion.
  */
 import { sha256Hex } from "@ecom/shared/crypto";
+import { normalizeRejectedReason, normalizeTemplateCategory, normalizeTemplateStatus } from "./templates.js";
 import type { Attachment, MessageContent, MessagingChannel, WebhookProvider } from "@ecom/contracts";
 import type {
   InboundAccountEvent,
@@ -15,6 +16,7 @@ import type {
   InboundMessageEvent,
   InboundReactionEvent,
   InboundStatusEvent,
+  InboundTemplateEvent,
   MediaRef,
   MessageOrigin,
   NormalizedEvent,
@@ -573,7 +575,7 @@ function pushWaMessage(
   });
 }
 
-function parseWaChange(wabaId: string, field: string, value: Obj, out: NormalizedEvent[], ignored: Record<string, number>): void {
+function parseWaChange(wabaId: string, field: string, value: Obj, out: NormalizedEvent[], ignored: Record<string, number>, entryTime?: unknown): void {
   const metadata = isObj(value["metadata"]) ? (value["metadata"] as Obj) : {};
   const phoneNumberId = str(metadata["phone_number_id"]);
 
@@ -695,6 +697,42 @@ function parseWaChange(wabaId: string, field: string, value: Obj, out: Normalize
     case "smb_app_state_sync":
       accountEvent("wa_coexistence_state_sync", phoneNumberId ?? wabaId);
       return;
+    case "message_template_status_update":
+    case "message_template_quality_update":
+    case "template_category_update": {
+      const metaTemplateId = str(value["message_template_id"]);
+      if (!metaTemplateId) return bump(ignored, `wa_${field}_without_id`);
+      const update = field === "message_template_status_update" ? "status" : field === "message_template_quality_update" ? "quality" : "category";
+      const rawStatus = update === "status" ? str(value["event"]) : null;
+      const otherInfo = isObj(value["other_info"]) ? (value["other_info"] as Obj) : null;
+      const reason =
+        normalizeRejectedReason(value["reason"]) ??
+        (otherInfo ? [str(otherInfo["title"]), str(otherInfo["description"])].filter(Boolean).join(": ") || null : null) ??
+        normalizeRejectedReason(value["disable_info"]);
+      const newCategory = str(value["new_category"]);
+      const ev: InboundTemplateEvent = {
+        kind: "template",
+        provider: "meta_whatsapp",
+        channel: "whatsapp",
+        accountId: wabaId,
+        parentAccountId: wabaId,
+        occurredAt: toIso(value["timestamp"] ?? entryTime),
+        dedupeKey: `whatsapp:template:${update}:${metaTemplateId}:${sha256Hex(JSON.stringify(value)).slice(0, 24)}`,
+        update,
+        metaTemplateId,
+        name: str(value["message_template_name"]),
+        language: str(value["message_template_language"]),
+        status: rawStatus ? normalizeTemplateStatus(rawStatus) : null,
+        rawStatus,
+        reason: update === "status" ? reason : null,
+        qualityRating: update === "quality" ? (str(value["new_quality_score"])?.toUpperCase() ?? null) : null,
+        previousQualityRating: update === "quality" ? (str(value["previous_quality_score"])?.toUpperCase() ?? null) : null,
+        category: update === "category" && newCategory ? normalizeTemplateCategory(newCategory) : null,
+        previousCategory: update === "category" ? str(value["previous_category"]) : null,
+      };
+      out.push(ev);
+      return;
+    }
     default:
       bump(ignored, `wa_field_${field}`);
   }
@@ -726,7 +764,7 @@ export function parseMetaWebhook(body: unknown, opts: ParseOptions = {}): Parsed
     if (provider === "meta_whatsapp") {
       for (const ch of arr(rawEntry["changes"])) {
         if (!isObj(ch) || !isObj(ch["value"])) continue;
-        parseWaChange(entryId, str(ch["field"]) ?? "", ch["value"] as Obj, out, ignored);
+        parseWaChange(entryId, str(ch["field"]) ?? "", ch["value"] as Obj, out, ignored, entryTime);
       }
       continue;
     }

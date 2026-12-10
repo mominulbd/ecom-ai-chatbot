@@ -49,6 +49,19 @@ describe("evaluateWindow: direct messages", () => {
     expect(d).toMatchObject({ allowed: false, reason: "template_required" });
   });
 
+  it("allows approved WhatsApp templates outside (and before) the window, never on Messenger/Instagram", () => {
+    for (const last of [hoursAgo(25), hoursAgo(24 * 30), null]) {
+      expect(evaluateWindow({ channel: "whatsapp", kind: "dm", senderType: "agent", lastCustomerMessageAt: last, now, template: true })).toMatchObject({
+        allowed: true,
+        tag: null,
+      });
+    }
+    expect(evaluateWindow({ channel: "messenger", kind: "dm", senderType: "agent", lastCustomerMessageAt: hoursAgo(1), now, template: true })).toMatchObject({
+      allowed: false,
+      reason: "unsupported_channel",
+    });
+  });
+
   it("rejects DMs on the comments channel", () => {
     expect(evaluateWindow({ channel: "fb_comments", kind: "dm", senderType: "ai", lastCustomerMessageAt: hoursAgo(1), now })).toMatchObject({
       allowed: false,

@@ -1,7 +1,7 @@
 "use client";
 
 import { CreateNoteBody, SendMessageBody, type ConversationDetail, type Message, type QuickReply } from "@ecom/contracts";
-import { AlertCircle, ImagePlus, Lock, MessageSquareReply, Paperclip, Plus, SendHorizontal, Sparkles, StickyNote, X } from "lucide-react";
+import { AlertCircle, ImagePlus, Lock, MessageSquareReply, MessageSquareText, Paperclip, Plus, SendHorizontal, Sparkles, StickyNote, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +20,7 @@ import { ApiError } from "@/lib/api-error";
 import { useApiMutation } from "@/lib/query";
 import { cn } from "@/lib/utils";
 import { formatBytes, newClientId } from "./inbox-utils";
+import { SendTemplateDialog } from "./send-template-dialog";
 
 type Mode = "reply" | "note";
 
@@ -87,6 +88,8 @@ export function Composer({ conversation, onOptimistic, onSent, onRejected, onNot
   const createNote = useApiMutation("createNote");
 
   const replyBlocked = mode === "reply" && !windowOpen;
+  const isWhatsApp = conversation.channel === "whatsapp";
+  const [templateOpen, setTemplateOpen] = React.useState(false);
   const uploading = files.some((f) => f.status === "uploading");
   const readyIds = files.filter((f) => f.status === "ready" && f.mediaAssetId).map((f) => f.mediaAssetId as string);
   const canSend =
@@ -250,7 +253,35 @@ export function Composer({ conversation, onOptimistic, onSent, onRejected, onNot
         </div>
       </div>
 
-      {replyBlocked ? (
+      <SendTemplateDialog
+        open={templateOpen}
+        onOpenChange={setTemplateOpen}
+        conversation={conversation}
+        currentUser={currentUser}
+        onOptimistic={onOptimistic}
+        onSent={onSent}
+        onRejected={onRejected}
+      />
+
+      {replyBlocked && isWhatsApp ? (
+        <div className="flex flex-col gap-3 rounded-xl border border-brand/20 bg-brand-subtle/50 p-3.5 sm:flex-row sm:items-center">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface text-ch-whatsapp shadow-xs">
+            <MessageSquareText className="size-4" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-medium text-fg">{conversation.window.lastCustomerMessageAt ? t("windowClosed.title") : t("windowClosed.neverTitle")}</p>
+            <p className="text-13 text-fg-secondary">{t("windowClosed.whatsappTemplate")}</p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button size="sm" variant="ghost" leftIcon={<StickyNote />} onClick={() => setMode("note")}>
+              {t("windowClosed.addNote")}
+            </Button>
+            <Button size="sm" leftIcon={<MessageSquareText />} onClick={() => setTemplateOpen(true)}>
+              {t("windowClosed.sendTemplate")}
+            </Button>
+          </div>
+        </div>
+      ) : replyBlocked ? (
         <div className="flex flex-col gap-3 rounded-xl border border-danger/20 bg-danger-subtle/60 p-3.5 sm:flex-row sm:items-center">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface text-danger-text shadow-xs">
             <Lock className="size-4" />
@@ -391,6 +422,9 @@ export function Composer({ conversation, onOptimistic, onSent, onRejected, onNot
                   }}
                 />
                 <QuickRepliesPopover value={quickReplies} onChange={setQuickReplies} limit={limit} />
+                {isWhatsApp ? (
+                  <IconButton size="sm" label={t("sendTemplate")} icon={<MessageSquareText />} onClick={() => setTemplateOpen(true)} tooltipSide="top" />
+                ) : null}
               </>
             ) : (
               <span className="flex items-center gap-1.5 px-1.5 text-11 text-warning-text">

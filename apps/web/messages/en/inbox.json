@@ -178,7 +178,9 @@
       "whatsapp": "WhatsApp only allows free-form replies within 24 hours of the customer's last message. You can reply again as soon as they write.",
       "addNote": "Add a note",
       "neverTitle": "The customer hasn't messaged you yet",
-      "neverDescription": "Meta only lets businesses message people who wrote to them first. Reply to their comment, or wait for them to send a message."
+      "neverDescription": "Meta only lets businesses message people who wrote to them first. Reply to their comment, or wait for them to send a message.",
+      "whatsappTemplate": "WhatsApp only allows approved templates outside the 24-hour window. Send a template to restart the conversation.",
+      "sendTemplate": "Send template"
     },
     "quickReplies": {
       "label": "Quick reply buttons",
@@ -188,7 +190,8 @@
       "add": "Add",
       "remove": "Remove {title}",
       "count": "{count} of {max} buttons"
-    }
+    },
+    "sendTemplate": "Send a WhatsApp template"
   },
   "actions": {
     "takeover": "Take over",
@@ -360,5 +363,38 @@
         "_": "Check the highlighted fields"
       }
     }
+  },
+  "templates": {
+    "title": "Send a template",
+    "descriptionOpen": "Send an approved WhatsApp template. Fill in the variables and check the preview.",
+    "descriptionClosed": "The 24-hour window is closed, so WhatsApp only allows approved templates. Fill in the variables and check the preview.",
+    "emptyTitle": "No approved templates",
+    "emptyManager": "Create a template and wait for Meta to approve it, usually within minutes.",
+    "emptyAgent": "Ask an owner or admin to create a WhatsApp template.",
+    "create": "Create template",
+    "search": "Search templates",
+    "listLabel": "Approved templates",
+    "category": {
+      "MARKETING": "Marketing",
+      "UTILITY": "Utility",
+      "AUTHENTICATION": "Authentication"
+    },
+    "marketingNote": "Marketing template: Meta charges more for these, and customers who opted out of marketing may not receive it.",
+    "headerMedia": "Header file",
+    "headerSample": "Using the sample file from the template",
+    "headerMissing": "No file selected",
+    "replace": "Replace",
+    "upload": "Upload",
+    "headerVariable": "Header variable",
+    "useContactName": "Use contact name",
+    "buttonUrl": "End of link for {text}",
+    "buttonCode": "Code",
+    "noVariables": "This template has no variables. It is sent exactly as shown.",
+    "preview": "Preview",
+    "pick": "Choose a template",
+    "send": "Send template",
+    "sent": "Template {name} sent",
+    "sendFailed": "Couldn't send the template",
+    "uploadFailed": "Couldn't upload the file"
   }
 }

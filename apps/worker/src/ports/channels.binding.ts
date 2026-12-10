@@ -117,6 +117,22 @@ export function mapEvent(e: MetaEvent): NormalizedEvent {
         createdAt: at,
         isOwn: e.isOwn,
       };
+    case "template":
+      return {
+        kind: "template",
+        channel: "whatsapp",
+        accountExternalId: e.accountId,
+        metaTemplateId: e.metaTemplateId,
+        name: e.name,
+        language: e.language,
+        update: e.update,
+        status: e.status,
+        rawStatus: e.rawStatus,
+        reason: e.reason,
+        qualityRating: e.qualityRating,
+        category: e.category,
+        timestamp: at,
+      };
     case "reaction":
       return { kind: "ignored", reason: "reaction" };
     case "account":
@@ -140,6 +156,8 @@ export function createChannelsPort(env: WorkerEnv, log: Logger): ChannelsPort {
       let content = req.content;
       if (content.type === "media") {
         content = { ...content, attachments: content.attachments.map((a) => (a.mediaAssetId && req.mediaUrls[a.mediaAssetId] ? { ...a, url: req.mediaUrls[a.mediaAssetId]! } : a)) };
+      } else if (content.type === "template" && content.headerMediaAssetId) {
+        content = { ...content, headerMediaUrl: req.mediaUrls[content.headerMediaAssetId] ?? null };
       }
       try {
         const res = await meta.adapter(conn.type).sendContent(cred(conn), { id: req.recipientExternalId }, content, {
@@ -243,6 +261,14 @@ export function createChannelsPort(env: WorkerEnv, log: Logger): ChannelsPort {
         refreshedToken: outcome.refreshedToken,
         whatsappPhone: outcome.whatsappPhone ? { ...outcome.whatsappPhone } : null,
       };
+    },
+
+    async listWhatsAppTemplates(conn) {
+      try {
+        return await meta.whatsapp.listAllTemplates(cred(conn));
+      } catch (err) {
+        throw wrap(err);
+      }
     },
 
     async downloadMedia(conn, sourceUrl, maxBytes) {

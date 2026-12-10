@@ -1,6 +1,6 @@
 /**
  * apps/worker — BullMQ processors + outbox relay + scheduler, selected by WORKER_ROLES (comma list or "all"):
- *   inbound   inbound.event    webhook_events -> contacts / conversations / messages / comments
+ *   inbound   inbound.event    webhook_events -> contacts / conversations / messages / comments / template status
  *   outbound  outbound.send    window policy + rate limits + idempotent Meta sends
  *   ai        ai.reply         debounced AI turns (@ecom/ai), handoff, order drafts
  *   media     media.rehost     Meta media -> S3/R2, voice-note transcription
@@ -8,7 +8,7 @@
  *   knowledge knowledge.embed  Q&A / PDF chunking + embeddings
  *   usage     usage.rollup     usage_counters reconciliation
  *   outbox    (relay)          outbox_events -> Centrifugo / BullMQ
- *   scheduler (timers)         channel health + resubscribe, usage rollups, stale-job sweeper
+ *   scheduler (timers)         channel health + resubscribe, usage rollups, stale-job sweeper, WhatsApp template sync
  * Every job sets the tenant context from payload.workspaceId (withWorkspace). GET /health for container probes.
  */
 import { createServer, type Server } from "node:http";

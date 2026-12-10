@@ -1,9 +1,50 @@
-import type { MessageContent, QuickReply } from "@ecom/contracts";
+import type { MessageContent, QuickReply, TemplateSendParameters, WaTemplateCategory, WaTemplateComponents } from "@ecom/contracts";
 import type { ChannelCredentials, Recipient, ResolvedMedia, SendOptions, SendResult } from "./types.js";
 import { BaseAdapter, invalid, mapsLink, productCaption } from "./base.js";
 import { CHANNEL_TEXT_LIMITS, QUICK_REPLY_LIMITS, clampTitle, splitText, truncateText } from "../format.js";
-import { MetaApiError } from "../errors.js";
+import { MetaApiError, metaErrorFromResponse } from "../errors.js";
 import { productPayload } from "./types.js";
+import { fromMetaTemplate, toMetaCreateComponents, toMetaSendComponents, type ParsedMetaTemplate } from "../templates.js";
+
+export interface CreateTemplateInput {
+  name: string;
+  language: string;
+  category: WaTemplateCategory;
+  allowCategoryChange: boolean;
+  components: WaTemplateComponents;
+  /** Resumable Upload handle of the header sample (media headers). */
+  headerHandle?: string | null;
+}
+
+export interface CreateTemplateResult {
+  id: string;
+  status: string | null;
+  category: string | null;
+}
+
+export interface SendTemplateInput {
+  name: string;
+  language: string;
+  components: WaTemplateComponents;
+  parameters: TemplateSendParameters;
+  headerMediaUrl?: string | null;
+  headerFileName?: string | null;
+}
+
+export interface TemplatePage {
+  items: ParsedMetaTemplate[];
+  /** Raw items that could not be parsed (missing id/name/language). */
+  skipped: number;
+  nextCursor: string | null;
+}
+
+/** Graph fields requested when listing templates. */
+export const TEMPLATE_FIELDS = "id,name,language,status,category,components,rejected_reason,quality_score,parameter_format";
+
+function wabaOf(cred: ChannelCredentials): string {
+  if (!cred.externalParentId) invalid("WhatsApp connection has no WABA id");
+  return cred.externalParentId;
+}
 
 interface WaSendResponse {
   messages?: Array<{ id?: string; message_status?: string }>;
@@ -128,6 +169,15 @@ export class WhatsAppAdapter extends BaseAdapter {
           ),
         ]);
       case "template":
+        if (content.components && content.parameters) {
+          return this.sendTemplate(cred, to, {
+            name: content.name,
+            language: content.language,
+            components: content.components,
+            parameters: content.parameters,
+            headerMediaUrl: content.headerMediaUrl ?? null,
+          });
+        }
         return this.collect([await this.send(cred, to, { type: "template", template: { name: content.name, language: { code: content.language } } }, opts)]);
       case "media": {
         const results: WaSendResponse[] = [];
@@ -181,6 +231,117 @@ export class WhatsAppAdapter extends BaseAdapter {
       case "unsupported":
         return invalid("Unsupported content cannot be sent");
     }
+  }
+
+  /* ------------------------------ message templates ------------------------------ */
+
+  /** Sends an approved template (allowed outside the 24 h customer service window). Never quotes a message. */
+  async sendTemplate(cred: ChannelCredentials, to: Recipient, input: SendTemplateInput): Promise<SendResult> {
+    let components: Record<string, unknown>[];
+    try {
+      components = toMetaSendComponents(input);
+    } catch (err) {
+      invalid((err as Error).message);
+    }
+    const template: Record<string, unknown> = { name: input.name, language: { code: input.language } };
+    if (components.length > 0) template["components"] = components;
+    return this.collect([await this.send(cred, to, { type: "template", template })]);
+  }
+
+  /** POST /{waba-id}/message_templates. Meta answers with the new id and the (possibly re-categorized) category. */
+  async createTemplate(cred: ChannelCredentials, input: CreateTemplateInput): Promise<CreateTemplateResult> {
+    const res = await this.graph.post<{ id?: string; status?: string; category?: string }>(`/${wabaOf(cred)}/message_templates`, {
+      token: cred.accessToken,
+      json: {
+        name: input.name,
+        language: input.language,
+        category: input.category,
+        allow_category_change: input.allowCategoryChange,
+        parameter_format: "positional",
+        components: toMetaCreateComponents(input.components, input.headerHandle ?? null),
+      },
+    });
+    if (!res.id) throw new MetaApiError({ kind: "unknown", message: "Meta did not return a template id" });
+    return { id: res.id, status: res.status ?? null, category: res.category ?? null };
+  }
+
+  /** One page of GET /{waba-id}/message_templates (cursor = Graph `after` cursor). */
+  async listTemplates(cred: ChannelCredentials, opts: { limit?: number; after?: string | null; name?: string } = {}): Promise<TemplatePage> {
+    const res = await this.graph.get<{ data?: unknown[]; paging?: { cursors?: { after?: string }; next?: string } }>(
+      `/${wabaOf(cred)}/message_templates`,
+      { token: cred.accessToken, query: { fields: TEMPLATE_FIELDS, limit: opts.limit ?? 100, after: opts.after ?? undefined, name: opts.name } },
+    );
+    const items: ParsedMetaTemplate[] = [];
+    let skipped = 0;
+    for (const raw of res.data ?? []) {
+      const t = fromMetaTemplate(raw);
+      if (t) items.push(t);
+      else skipped++;
+    }
+    return { items, skipped, nextCursor: res.paging?.next ? (res.paging.cursors?.after ?? null) : null };
+  }
+
+  /** Every template of the WABA (follows cursors; `max` guards against runaway paging). */
+  async listAllTemplates(cred: ChannelCredentials, max = 2_000): Promise<ParsedMetaTemplate[]> {
+    const all: ParsedMetaTemplate[] = [];
+    let after: string | null = null;
+    for (let i = 0; i < 50; i++) {
+      const page = await this.listTemplates(cred, { limit: 100, after });
+      all.push(...page.items);
+      if (!page.nextCursor || all.length >= max) break;
+      after = page.nextCursor;
+    }
+    return all.slice(0, max);
+  }
+
+  /**
+   * DELETE /{waba-id}/message_templates. With `metaTemplateId` only that language version is deleted; with only the
+   * name, every language of the template is deleted.
+   */
+  async deleteTemplate(cred: ChannelCredentials, input: { name: string; metaTemplateId?: string | null }): Promise<void> {
+    await this.graph.delete(`/${wabaOf(cred)}/message_templates`, {
+      token: cred.accessToken,
+      query: { name: input.name, hsm_id: input.metaTemplateId ?? undefined },
+    });
+  }
+
+  /**
+   * Uploads a header sample with the Resumable Upload API and returns its handle (`example.header_handle`).
+   *   POST /{app-id}/uploads?file_name&file_length&file_type  -> { id: "upload:..." }
+   *   POST /{upload-id}  (Authorization: OAuth <token>, file_offset: 0, raw bytes) -> { h }
+   */
+  async uploadTemplateSample(cred: ChannelCredentials, file: { body: Uint8Array; mimeType: string; fileName: string }): Promise<string> {
+    const appId = this.graph.config.appId;
+    if (!appId) invalid("META_APP_ID is not configured");
+    const session = await this.graph.post<{ id?: string }>(`/${appId}/uploads`, {
+      token: cred.accessToken,
+      query: { file_name: file.fileName, file_length: file.body.byteLength, file_type: file.mimeType },
+    });
+    if (!session.id) throw new MetaApiError({ kind: "unknown", message: "Meta did not return an upload session" });
+    const fetchImpl = this.graph.config.fetch ?? fetch;
+    const url = `https://graph.facebook.com/${this.graph.version}/${session.id}`;
+    let res: Response;
+    try {
+      res = await fetchImpl(url, {
+        method: "POST",
+        headers: { authorization: `OAuth ${cred.accessToken}`, file_offset: "0", "content-type": "application/octet-stream" },
+        body: file.body,
+        signal: AbortSignal.timeout(120_000),
+      });
+    } catch (err) {
+      throw new MetaApiError({ kind: "timeout", message: "Template sample upload failed", cause: err });
+    }
+    const text = await res.text();
+    let json: unknown = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch {
+      json = { raw: text.slice(0, 300) };
+    }
+    if (!res.ok) throw metaErrorFromResponse(res.status, json);
+    const h = (json as { h?: string } | null)?.h;
+    if (!h) throw new MetaApiError({ kind: "unknown", message: "Meta did not return an upload handle" });
+    return h;
   }
 
   /** Read receipt for an inbound message (blue ticks). No-op without a message id. */

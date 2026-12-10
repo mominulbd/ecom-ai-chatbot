@@ -29,7 +29,10 @@ import {
   ne,
   playbooks,
   sql,
+  loadWhatsAppTemplateDtos,
+  qualityOf,
   webhookEvents,
+  whatsappTemplates,
   withSystem,
   withWorkspace,
   workspaces,
@@ -51,6 +54,7 @@ import type { NormalizedEvent, UserProfile } from "../ports/channels.js";
 type MessageEvent = Extract<NormalizedEvent, { kind: "message" }>;
 type StatusEvent = Extract<NormalizedEvent, { kind: "status" }>;
 type CommentEvent = Extract<NormalizedEvent, { kind: "comment" }>;
+type TemplateEvent = Extract<NormalizedEvent, { kind: "template" }>;
 type ConversationRow = typeof conversations.$inferSelect;
 
 const CHANNEL_LABEL: Record<MessagingChannel, string> = { messenger: "Messenger", instagram: "Instagram", whatsapp: "WhatsApp" };
@@ -94,6 +98,14 @@ export function createInboundProcessor(ctx: WorkerContext) {
     try {
       for (const item of items) {
         if (item.kind === "ignored") continue;
+        if (item.kind === "template") {
+          const touched = await handleTemplate(ctx, item);
+          if (touched.length > 0) {
+            workspaceId = touched[0] ?? workspaceId;
+            handled++;
+          } else log.debug({ metaTemplateId: item.metaTemplateId }, "template event for unknown template dropped");
+          continue;
+        }
         const account = await resolver.resolve(accountTypes(item), item.accountExternalId);
         if (!account) {
           log.debug({ account: item.accountExternalId, kind: item.kind }, "event for unknown/disconnected account dropped");
@@ -121,9 +133,68 @@ export function createInboundProcessor(ctx: WorkerContext) {
   };
 }
 
-function accountTypes(item: Exclude<NormalizedEvent, { kind: "ignored" }>): Array<"messenger" | "instagram" | "whatsapp" | "fb_comments"> {
+function accountTypes(item: Exclude<NormalizedEvent, { kind: "ignored" | "template" }>): Array<"messenger" | "instagram" | "whatsapp" | "fb_comments"> {
   if (item.kind === "comment") return [item.channel];
   return [item.channel];
+}
+
+/** Statuses whose Meta reason is worth showing (rejection / pause / disable details). */
+const REASON_STATUSES = new Set(["REJECTED", "PAUSED", "DISABLED", "FLAGGED", "LIMIT_EXCEEDED"]);
+
+/**
+ * message_template_status_update / _quality_update / template_category_update: updates every row with this Meta
+ * template id (a WABA's template can be linked through several phone-number connections), then publishes
+ * `whatsapp_template.updated` to the workspace inbox channel. Stale status events (older than the stored change)
+ * are skipped. Returns the workspaces touched.
+ */
+export async function handleTemplate(ctx: WorkerContext, item: TemplateEvent): Promise<string[]> {
+  const rows = await withSystem(ctx.db, async (tx) => {
+    const byId = await tx
+      .select({ id: whatsappTemplates.id, workspaceId: whatsappTemplates.workspaceId })
+      .from(whatsappTemplates)
+      .where(eq(whatsappTemplates.metaTemplateId, item.metaTemplateId));
+    if (byId.length > 0 || !item.name || !item.language) return byId;
+    return tx
+      .select({ id: whatsappTemplates.id, workspaceId: whatsappTemplates.workspaceId })
+      .from(whatsappTemplates)
+      .where(and(eq(whatsappTemplates.wabaId, item.accountExternalId), eq(whatsappTemplates.name, item.name), eq(whatsappTemplates.language, item.language)));
+  });
+  const touched = new Set<string>();
+  for (const row of rows) {
+    const ws = row.workspaceId;
+    const outbox = new Outbox(ws);
+    const changed = await withWorkspace(ctx.db, ws, async (tx) => {
+      const patch: Partial<typeof whatsappTemplates.$inferInsert> = { updatedAt: new Date() };
+      const where = [eq(whatsappTemplates.workspaceId, ws), eq(whatsappTemplates.id, row.id)];
+      if (item.update === "status") {
+        if (!item.status) {
+          ctx.log.warn({ rawStatus: item.rawStatus, metaTemplateId: item.metaTemplateId }, "unknown template status ignored");
+          return false;
+        }
+        patch.status = item.status;
+        patch.rejectedReason = REASON_STATUSES.has(item.status) ? item.reason : null;
+        patch.statusUpdatedAt = item.timestamp;
+        where.push(sql`(${whatsappTemplates.statusUpdatedAt} is null or ${whatsappTemplates.statusUpdatedAt} <= ${item.timestamp})`);
+      } else if (item.update === "quality") {
+        patch.qualityRating = qualityOf(item.qualityRating);
+      } else {
+        if (!item.category) return false;
+        patch.category = item.category;
+      }
+      const updated = await tx
+        .update(whatsappTemplates)
+        .set(patch)
+        .where(and(...where))
+        .returning({ id: whatsappTemplates.id });
+      if (updated.length === 0) return false;
+      const [dto] = await loadWhatsAppTemplateDtos(tx, ws, [row.id]);
+      if (dto) outbox.inbox({ type: "whatsapp_template.updated", payload: dto });
+      await outbox.flush(tx);
+      return true;
+    });
+    if (changed) touched.add(ws);
+  }
+  return [...touched];
 }
 
 async function markEvent(ctx: WorkerContext, id: string, status: "processed" | "ignored" | "failed" | "received", workspaceId: string | null, error: string | null): Promise<void> {

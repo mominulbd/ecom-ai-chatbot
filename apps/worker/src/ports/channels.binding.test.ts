@@ -85,3 +85,24 @@ describe("toSendError", () => {
     expect(toSendError(new MetaApiError({ kind: "window_closed", message: "x" }))).toMatchObject({ kind: "policy", retryable: false });
   });
 });
+
+describe("mapEvent (WhatsApp templates)", () => {
+  it("maps template status updates to port events keyed by the WABA", () => {
+    const [e] = parse({
+      object: "whatsapp_business_account",
+      entry: [
+        {
+          id: "WABA1",
+          time: 1765000000,
+          changes: [
+            {
+              field: "message_template_status_update",
+              value: { event: "APPROVED", message_template_id: 991, message_template_name: "order_shipped", message_template_language: "bn", reason: "NONE" },
+            },
+          ],
+        },
+      ],
+    });
+    expect(e).toMatchObject({ kind: "template", accountExternalId: "WABA1", metaTemplateId: "991", update: "status", status: "APPROVED", reason: null });
+  });
+});

@@ -2,7 +2,8 @@
  * What the worker needs from @ecom/channels (Meta adapters behind the ChannelAdapter interface).
  * The worker codes against this port; `channels.binding.ts` maps it onto the package's exports.
  */
-import type { ChannelHealth, ChannelType, MessageContent, MessagingChannel } from "@ecom/contracts";
+import type { SyncedTemplate } from "@ecom/db";
+import type { ChannelHealth, ChannelType, MessageContent, MessagingChannel, WaTemplateCategory, WaTemplateStatus } from "@ecom/contracts";
 
 /** Decrypted connection handed to adapters. Never log `accessToken`. */
 export interface ChannelConn {
@@ -87,6 +88,23 @@ export type NormalizedEvent =
       /** Authored by the page / IG account itself. */
       isOwn: boolean;
     }
+  | {
+      /** WhatsApp template status / quality / category change (routed by Meta template id, not by phone number). */
+      kind: "template";
+      channel: "whatsapp";
+      /** WABA id. */
+      accountExternalId: string;
+      metaTemplateId: string;
+      name: string | null;
+      language: string | null;
+      update: "status" | "quality" | "category";
+      status: WaTemplateStatus | null;
+      rawStatus: string | null;
+      reason: string | null;
+      qualityRating: string | null;
+      category: WaTemplateCategory | null;
+      timestamp: Date;
+    }
   | { kind: "ignored"; reason: string };
 
 export interface SendRequest {
@@ -154,6 +172,8 @@ export interface ChannelsPort {
    * (media id -> url -> authorized download). Throws ChannelSendError("invalid", "media_expired") on 403/404/410.
    */
   downloadMedia(conn: ChannelConn | null, sourceUrl: string, maxBytes: number): Promise<{ body: Buffer; mimeType: string | null }>;
+  /** Every message template of a WhatsApp connection's WABA (scheduled sync). Throws ChannelSendError. */
+  listWhatsAppTemplates(conn: ChannelConn): Promise<SyncedTemplate[]>;
 }
 
 export interface HealthInfo {

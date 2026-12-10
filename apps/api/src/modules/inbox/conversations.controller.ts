@@ -10,6 +10,7 @@ import {
   MessageParams,
   NoteParams,
   SendMessageBody,
+  SendTemplateMessageBody,
   SetConversationTagsBody,
   TakeoverBody,
   UpdateConversationStatusBody,
@@ -64,6 +65,12 @@ export class ConversationsController {
   @Post(":conversationId/messages")
   send(@ZParams(ConversationParams) p: ConvParams, @ZBody(SendMessageBody) body: SendMessageBody): Promise<Message> {
     return this.messages.send(p.conversationId, body);
+  }
+
+  /** endpoints.sendTemplateMessage — WhatsApp approved template (works outside the 24 h window). */
+  @Post(":conversationId/template-messages")
+  sendTemplate(@ZParams(ConversationParams) p: ConvParams, @ZBody(SendTemplateMessageBody) body: SendTemplateMessageBody): Promise<Message> {
+    return this.messages.sendTemplate(p.conversationId, body);
   }
 
   @Post(":conversationId/messages/:messageId/retry")

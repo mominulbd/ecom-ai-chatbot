@@ -5,6 +5,8 @@
  *  - channel health checks + webhook resubscribe  hourly
  *  - usage rollup (today; yesterday after midnight) every 15 min
  *  - stale job sweeper                            every 5 min
+ *  - WhatsApp template sync (status / quality / category drift, templates made in WhatsApp Manager)  every 6 h
+ *    (webhooks deliver changes in real time; the sync repairs anything missed)
  */
 import type { ChannelHealth } from "@ecom/contracts";
 import {
@@ -16,12 +18,14 @@ import {
   isNull,
   knowledgeDocuments,
   knowledgeItems,
+  loadWhatsAppTemplateDtos,
   lt,
   mediaAssets,
   messages,
   outboxEvents,
   playbookRuns,
   sql,
+  upsertSyncedTemplates,
   webhookEvents,
   withSystem,
   withWorkspace,
@@ -56,6 +60,7 @@ export class Scheduler {
       { name: "channel-health", everyMs: 60 * MIN, initialDelayMs: 2 * MIN, run: () => this.channelHealth() },
       { name: "usage-rollup", everyMs: 15 * MIN, initialDelayMs: 1 * MIN, run: () => this.usageRollup() },
       { name: "sweeper", everyMs: 5 * MIN, initialDelayMs: 30_000, run: () => this.sweep() },
+      { name: "whatsapp-templates", everyMs: 6 * 60 * MIN, initialDelayMs: 5 * MIN, run: () => this.syncWhatsAppTemplates() },
     ];
   }
 
@@ -165,6 +170,45 @@ export class Scheduler {
     }
   }
 
+  /* ---------------------------- whatsapp template sync ---------------------------- */
+
+  async syncWhatsAppTemplates(): Promise<void> {
+    const { ctx } = this;
+    const rows = await withSystem(ctx.db, (tx) =>
+      tx
+        .select()
+        .from(channelConnections)
+        .where(
+          and(
+            eq(channelConnections.type, "whatsapp"),
+            eq(channelConnections.status, "active"),
+            isNull(channelConnections.disconnectedAt),
+            isNotNull(channelConnections.encryptedToken),
+            isNotNull(channelConnections.externalParentId),
+          ),
+        ),
+    );
+    let changed = 0;
+    for (const row of rows) {
+      if (this.stopped) return;
+      try {
+        const conn = toChannelConn(row, ctx.keyRing);
+        const remote = await ctx.channels.listWhatsAppTemplates(conn);
+        await withWorkspace(ctx.db, row.workspaceId, async (tx) => {
+          const r = await upsertSyncedTemplates(tx, { workspaceId: row.workspaceId, channelConnectionId: row.id, wabaId: row.externalParentId!, remote });
+          changed += r.changedIds.length + r.removedIds.length;
+          const outbox = new Outbox(row.workspaceId);
+          for (const dto of await loadWhatsAppTemplateDtos(tx, row.workspaceId, r.changedIds)) outbox.inbox({ type: "whatsapp_template.updated", payload: dto });
+          for (const templateId of r.removedIds) outbox.inbox({ type: "whatsapp_template.removed", payload: { templateId, channelConnectionId: row.id } });
+          await outbox.flush(tx);
+        });
+      } catch (err) {
+        ctx.log.warn({ channelId: row.id, err: (err as Error).message }, "whatsapp template sync failed");
+      }
+    }
+    if (changed > 0) ctx.log.info({ connections: rows.length, changed }, "whatsapp templates synced");
+  }
+
   /* -------------------------------- usage rollup ------------------------------- */
 
   async usageRollup(): Promise<void> {
@@ -191,7 +235,14 @@ export class Scheduler {
         .where(and(inArray(webhookEvents.status, ["received", "processing"]), lt(webhookEvents.receivedAt, ago(10 * MIN)), lt(webhookEvents.attempts, 10)))
         .limit(500);
       const queued = await tx
-        .select({ id: messages.id, workspaceId: messages.workspaceId, conversationId: messages.conversationId, channelConnectionId: messages.channelConnectionId, senderType: messages.senderType })
+        .select({
+          id: messages.id,
+          workspaceId: messages.workspaceId,
+          conversationId: messages.conversationId,
+          channelConnectionId: messages.channelConnectionId,
+          senderType: messages.senderType,
+          contentType: sql<string>`${messages.content} ->> 'type'`,
+        })
         .from(messages)
         .where(and(eq(messages.deliveryStatus, "queued"), lt(messages.updatedAt, ago(5 * MIN)), lt(messages.createdAt, ago(5 * MIN))))
         .limit(500);
@@ -231,7 +282,14 @@ export class Scheduler {
       const priority = m.senderType === "agent" ? 1 : m.senderType === "ai" ? 2 : 3;
       await ctx.producer.add(
         "outbound.send",
-        { workspaceId: m.workspaceId, messageId: m.id, conversationId: m.conversationId, channelConnectionId: m.channelConnectionId, priority, kind: "dm" },
+        {
+          workspaceId: m.workspaceId,
+          messageId: m.id,
+          conversationId: m.conversationId,
+          channelConnectionId: m.channelConnectionId,
+          priority,
+          kind: m.contentType === "template" ? "whatsapp_template" : "dm",
+        },
         { jobId: jobIds.outbound(m.id), priority },
       );
     }

@@ -10,7 +10,7 @@
  * as `packages/contracts/src/inbound.ts` and re-export from here.
  */
 import { z } from "zod";
-import { ChannelType, MessageContent, MessagingChannel, WebhookProvider } from "@ecom/contracts";
+import { ChannelType, MessageContent, MessagingChannel, WaTemplateCategory, WaTemplateStatus, WebhookProvider } from "@ecom/contracts";
 
 /** Where an outbound (echo) message was authored. Mirrors messages.origin. */
 export const MessageOrigin = z.enum(["app", "page_inbox", "wa_business_app", "other_app"]);
@@ -139,7 +139,32 @@ export const InboundAccountEvent = Base.extend({
 });
 export type InboundAccountEvent = z.infer<typeof InboundAccountEvent>;
 
+/**
+ * WhatsApp template lifecycle (message_template_status_update / message_template_quality_update /
+ * template_category_update). accountId = parentAccountId = WABA id: route by `metaTemplateId`, not by phone number.
+ */
+export const InboundTemplateEvent = Base.extend({
+  kind: z.literal("template"),
+  channel: z.literal("whatsapp"),
+  update: z.enum(["status", "quality", "category"]),
+  metaTemplateId: z.string(),
+  name: z.string().nullable(),
+  language: z.string().nullable(),
+  /** Normalized status (REINSTATED -> APPROVED); null when Meta sent a value we don't know. */
+  status: WaTemplateStatus.nullable(),
+  /** Raw Meta event value (e.g. "REINSTATED", "FLAGGED"). */
+  rawStatus: z.string().nullable(),
+  /** Rejection / pause reason; null for "NONE". */
+  reason: z.string().nullable(),
+  qualityRating: z.string().nullable(),
+  previousQualityRating: z.string().nullable(),
+  category: WaTemplateCategory.nullable(),
+  previousCategory: z.string().nullable(),
+});
+export type InboundTemplateEvent = z.infer<typeof InboundTemplateEvent>;
+
 export const NormalizedEvent = z.discriminatedUnion("kind", [
+  InboundTemplateEvent,
   InboundMessageEvent,
   InboundStatusEvent,
   InboundReactionEvent,
