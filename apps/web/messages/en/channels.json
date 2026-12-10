@@ -1,0 +1,208 @@
+{
+  "title": "Channels",
+  "description": "Connect your Facebook Page, Instagram and WhatsApp. Every message and comment lands in one inbox, and AI replies on every channel.",
+  "helpLink": "Watch the setup video",
+  "readOnlyNotice": "Only owners and admins can connect or change channels.",
+  "summary": {
+    "connected": "Connected",
+    "healthy": "Healthy",
+    "attention": "Needs attention",
+    "lastEvent": "Last activity",
+    "never": "No activity yet"
+  },
+  "types": {
+    "messenger": "Messenger",
+    "fb_comments": "Facebook comments",
+    "instagram": "Instagram",
+    "whatsapp": "WhatsApp"
+  },
+  "cards": {
+    "recommended": "Start here",
+    "connectedCount": "{count} connected",
+    "notConnected": "Not connected",
+    "facebook": {
+      "title": "Facebook Page",
+      "description": "Messenger chats and post comments from your Page.",
+      "f1": "AI replies to Messenger in Bangla, Banglish and English",
+      "f2": "Replies to comments and sends a private DM",
+      "f3": "Hides spam comments automatically",
+      "connect": "Connect Facebook Page",
+      "addMore": "Add another Page"
+    },
+    "instagram": {
+      "title": "Instagram",
+      "description": "Instagram DMs, story replies and post comments.",
+      "f1": "Works with Business and Creator accounts",
+      "f2": "Comment-to-DM for \"price?\" comments",
+      "f3": "No Facebook Page needed",
+      "connect": "Connect Instagram",
+      "addMore": "Add another account"
+    },
+    "whatsapp": {
+      "title": "WhatsApp",
+      "description": "WhatsApp Business chats through the official Cloud API.",
+      "f1": "Keep using the WhatsApp Business app on your phone",
+      "f2": "Official Meta API: no number ban risk",
+      "f3": "Import up to 6 months of chat history",
+      "connect": "Connect WhatsApp",
+      "addMore": "Add another number"
+    },
+    "notConfigured": "Not available yet. Contact support."
+  },
+  "list": {
+    "title": "Connected accounts",
+    "description": "Health is checked automatically. Webhooks are re-subscribed if Meta drops them.",
+    "emptyTitle": "No channels connected yet",
+    "emptyDescription": "Connect your Facebook Page first. Most customers in Bangladesh message there.",
+    "ai": "AI replies",
+    "connectedBy": "Connected by {name}",
+    "connectedOn": "Connected {date}",
+    "lastEvent": "Last message {time}",
+    "noEvents": "No messages yet",
+    "copyId": "Copy ID",
+    "idCopied": "ID copied"
+  },
+  "status": {
+    "active": "Active",
+    "needs_reauth": "Reconnect needed",
+    "error": "Error",
+    "disconnected": "Disconnected"
+  },
+  "level": {
+    "healthy": "Healthy",
+    "at_risk": "At risk",
+    "broken": "Broken"
+  },
+  "actions": {
+    "menu": "Channel actions",
+    "viewHealth": "View health",
+    "checkNow": "Check now",
+    "resubscribe": "Fix webhooks",
+    "reconnect": "Reconnect",
+    "rename": "Rename",
+    "disconnect": "Disconnect"
+  },
+  "rename": {
+    "title": "Rename channel",
+    "label": "Name shown in the inbox",
+    "save": "Save name"
+  },
+  "disconnect": {
+    "title": "Disconnect {name}?",
+    "description": "New messages from this {type} will stop arriving and AI will stop replying. Past conversations and orders are kept.",
+    "pageNote": "Messenger and Facebook comments are separate: disconnecting one keeps the other running.",
+    "confirm": "Yes, disconnect",
+    "typeToConfirm": "This can be reconnected any time."
+  },
+  "health": {
+    "title": "Channel health",
+    "description": "What we checked with Meta and how to fix anything that is wrong.",
+    "checkedAt": "Checked {time}",
+    "notChecked": "Not checked yet",
+    "recheck": "Check again",
+    "allGood": "Everything works. Messages are arriving and AI can reply.",
+    "whatsappQuality": "Quality rating",
+    "whatsappTier": "Messaging limit",
+    "whatsappNumber": "Phone number",
+    "coexistence": "Business app connected",
+    "lastError": "Last error",
+    "checks": {
+      "token_valid": "Access token",
+      "webhook_subscribed": "Webhooks",
+      "permissions": "Permissions",
+      "recent_events": "Recent activity",
+      "send_errors": "Sending",
+      "ig_message_access": "Instagram message access",
+      "wa_quality": "WhatsApp quality",
+      "wa_coexistence": "Coexistence",
+      "business_agent_conflict": "Meta Business AI"
+    },
+    "state": {
+      "ok": "OK",
+      "warn": "Warning",
+      "fail": "Problem",
+      "unknown": "Unknown"
+    },
+    "token_missing": "No access token is stored. Reconnect this channel.",
+    "token_invalid": "Meta rejected the access token (password changed, app removed or permission revoked). Reconnect to fix it.",
+    "token_expiring": "The access token expires soon. We'll try to refresh it; reconnect if this stays.",
+    "check_failed": "We couldn't reach Meta to check this. We'll try again automatically.",
+    "permissions_missing": "Some permissions were not granted. Reconnect and allow everything Meta asks for.",
+    "webhook_missing": "Meta isn't sending us new messages. Click \"Fix webhooks\".",
+    "webhook_fields_missing": "Some message types aren't subscribed. Click \"Fix webhooks\".",
+    "webhook_resubscribed": "Meta had dropped the webhook subscription. We re-subscribed automatically.",
+    "wa_quality_low": "WhatsApp quality is low. Meta may limit this number. Avoid unwanted promotional messages.",
+    "wa_quality_medium": "WhatsApp quality dropped to medium. Watch for blocks and reports.",
+    "wa_coexistence_on": "This number also works in the WhatsApp Business app. Replies from the app appear in the inbox.",
+    "wa_not_registered": "The number isn't registered with the Cloud API yet. We'll keep retrying; reconnect if this stays.",
+    "no_events_yet": "No messages received yet. Send a test message to check.",
+    "no_recent_events": "No messages in the last 7 days. If customers are messaging, check the webhooks.",
+    "recent_send_errors": "Some replies failed to send in the last 24 hours.",
+    "business_agent_conflict": "Meta's own Business AI is answering some chats. Turn it off in Meta Business Suite so our AI can reply.",
+    "app_removed": "Ecom AI Chat was removed from your Meta account. Reconnect to continue."
+  },
+  "facebook": {
+    "pickerTitle": "Choose Facebook Pages",
+    "pickerDescription": "Select the Pages to connect to this workspace.",
+    "enableComments": "Also handle post comments",
+    "enableCommentsHint": "AI replies to comments and can send a private message to the commenter.",
+    "alreadyConnected": "Already connected",
+    "connectedElsewhere": "Connected to another workspace",
+    "missingPermissions": "Missing permission",
+    "instagramLinked": "Instagram @{username} linked",
+    "noPagesTitle": "No Pages found",
+    "noPagesDescription": "Your Facebook account doesn't manage any Page, or you didn't select one. Try again and select your Page.",
+    "connectSelected": "{count, plural, =0 {Select a Page} one {Connect # Page} other {Connect # Pages}}",
+    "selectAll": "Select all",
+    "tryAgain": "Choose again on Facebook"
+  },
+  "instagram": {
+    "commentsTitle": "Instagram comments",
+    "commentsHint": "Comment replies and comment-to-DM need comment permission."
+  },
+  "whatsapp": {
+    "dialogTitle": "Connect WhatsApp",
+    "dialogDescription": "You'll sign in with Facebook and pick a WhatsApp number in a Meta window.",
+    "modeLabel": "Which number?",
+    "coexistenceTitle": "My WhatsApp Business app number",
+    "coexistenceDescription": "Keep chatting on your phone. Messages sync both ways.",
+    "coexistenceBadge": "Recommended",
+    "newNumberTitle": "A new number",
+    "newNumberDescription": "A number not used in any WhatsApp app. Cloud API only.",
+    "requirementsTitle": "Before you start",
+    "req1": "Your WhatsApp Business app is updated and open on your phone",
+    "req2": "You can log in to the Facebook account that manages your business",
+    "req3": "Keep this window open until it finishes",
+    "start": "Continue with Facebook",
+    "loadingSdk": "Loading Meta…",
+    "waiting": "Finish the steps in the Meta window…",
+    "finishing": "Setting up your number…",
+    "sdkFailed": "Couldn't load Meta's login. Disable ad blockers and try again.",
+    "cancelled": "WhatsApp setup was cancelled.",
+    "incomplete": "Meta didn't return a WhatsApp number. Please finish every step and try again."
+  },
+  "callback": {
+    "facebookTitle": "Connecting Facebook",
+    "instagramTitle": "Connecting Instagram",
+    "working": "Talking to Meta. This takes a few seconds…",
+    "cancelled": "You cancelled the login. Nothing was connected.",
+    "failed": "Connection failed",
+    "missingCode": "Meta didn't send a login code. Please try again.",
+    "back": "Back to Channels",
+    "doneTitle": "Connected!",
+    "doneDescription": "{name} is ready. New messages will appear in the inbox."
+  },
+  "toasts": {
+    "connected": "{count, plural, one {Channel connected} other {# channels connected}}",
+    "connectFailed": "Couldn't connect",
+    "disconnected": "Channel disconnected",
+    "disconnectFailed": "Couldn't disconnect",
+    "aiOn": "AI replies turned on",
+    "aiOff": "AI replies turned off",
+    "updateFailed": "Couldn't save the change",
+    "healthChecked": "Health check finished",
+    "healthFailed": "Health check failed",
+    "renamed": "Name saved",
+    "popupBlocked": "Your browser blocked the popup. Redirecting instead…"
+  }
+}

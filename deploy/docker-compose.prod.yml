@@ -1,0 +1,392 @@
+# Ecom AI Chat — production stack for a single Linux VPS.
+#
+# Lives in /opt/ecom-ai-chat on the server next to:
+#   .env           application + infrastructure secrets (written by CI from the PROD_ENV_FILE secret;
+#                  template: deploy/env.prod.example)
+#   .release.env   IMAGE_PREFIX + IMAGE_TAG of the running release (written by scripts/deploy.sh)
+#   Caddyfile, centrifugo/config.json, postgres/initdb/10-create-app-role.sh, scripts/*.sh
+#
+# Always run through scripts/deploy.sh, or by hand with both env files:
+#   docker compose -f docker-compose.prod.yml --env-file .env --env-file .release.env ps
+#
+# Only caddy publishes ports (80/443). Postgres and Redis sit on an internal network with no egress.
+name: ecom
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "20m"
+    max-file: "5"
+    compress: "true"
+
+# Connection strings and public URLs derived from a few base values, so .env cannot drift out of sync.
+# Generate passwords with `openssl rand -hex 32` (hex keeps them URL-safe).
+x-derived-env: &derived-env
+  NODE_ENV: production
+  LOG_PRETTY: "false"
+  APP_VERSION: ${IMAGE_TAG:-latest}
+  DATABASE_URL: postgres://${APP_DB_USER:-ecom_app}:${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-ecom}
+  DB_APP_ROLE: ${APP_DB_USER:-ecom_app}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?REDIS_PASSWORD is required}@redis:6379/0
+  APP_URL: ${APP_URL:-https://${DOMAIN}}
+  API_PUBLIC_URL: ${API_PUBLIC_URL:-https://${DOMAIN}}
+  INGEST_PUBLIC_URL: ${INGEST_PUBLIC_URL:-https://${DOMAIN}}
+  CENTRIFUGO_API_URL: http://centrifugo:8000/api
+  CENTRIFUGO_PUBLIC_URL: ${CENTRIFUGO_PUBLIC_URL:-wss://${DOMAIN}/connection/websocket}
+  TRUST_PROXY: "true"
+
+x-node-healthcheck: &node-healthcheck
+  test: ["CMD", "node", "/usr/local/bin/healthcheck.mjs"]
+  interval: 15s
+  timeout: 5s
+  start_period: 40s
+  retries: 5
+
+x-app: &app
+  restart: unless-stopped
+  env_file:
+    - path: .env
+      required: true
+  logging: *logging
+  init: false # images run tini as PID 1
+  security_opt:
+    - no-new-privileges:true
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m
+
+services:
+  ############################ edge ############################
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      web:
+        condition: service_started
+      api:
+        condition: service_started
+      ingest:
+        condition: service_started
+      centrifugo:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN is required (e.g. app.ecomaichat.com)}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required (Let's Encrypt account email)}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits: { cpus: "${CADDY_CPUS:-0.5}", memory: "${CADDY_MEMORY:-256m}" }
+    logging: *logging
+
+  ############################ apps ############################
+  web:
+    <<: *app
+    image: ${IMAGE_PREFIX:?IMAGE_PREFIX is required}-web:${IMAGE_TAG:?IMAGE_TAG is required}
+    # web gets only what it needs (no database/AI/Meta secrets).
+    env_file: []
+    read_only: false # Next writes ISR/fetch cache under .next
+    environment:
+      NODE_ENV: production
+      APP_VERSION: ${IMAGE_TAG:-latest}
+      APP_ENV: ${APP_ENV:-production}
+      API_INTERNAL_URL: http://api:4000
+      AUTH_COOKIE_PREFIX: ${AUTH_COOKIE_PREFIX:-ecom}
+      # Public Meta ids read server-side by the Channels page (FB JS SDK / WhatsApp Embedded Signup); no secrets.
+      META_APP_ID: ${META_APP_ID:-}
+      META_WA_ES_CONFIG_ID: ${META_WA_ES_CONFIG_ID:-}
+      META_GRAPH_VERSION: ${META_GRAPH_VERSION:-v24.0}
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    networks: [edge]
+    healthcheck: *node-healthcheck
+    deploy:
+      resources:
+        limits: { cpus: "${WEB_CPUS:-1.0}", memory: "${WEB_MEMORY:-768m}" }
+
+  api:
+    <<: *app
+    image: ${IMAGE_PREFIX}-api:${IMAGE_TAG}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      centrifugo:
+        condition: service_started
+    environment:
+      <<: *derived-env
+      API_HOST: 0.0.0.0
+      API_PORT: "4000"
+    networks: [edge, data]
+    healthcheck: *node-healthcheck
+    deploy:
+      resources:
+        limits: { cpus: "${API_CPUS:-1.0}", memory: "${API_MEMORY:-768m}" }
+
+  ingest:
+    <<: *app
+    image: ${IMAGE_PREFIX}-ingest:${IMAGE_TAG}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      <<: *derived-env
+      INGEST_HOST: 0.0.0.0
+      INGEST_PORT: "4100"
+    networks: [edge, data]
+    healthcheck: *node-healthcheck
+    deploy:
+      resources:
+        limits: { cpus: "${INGEST_CPUS:-0.5}", memory: "${INGEST_MEMORY:-384m}" }
+
+  # Everything except LLM work: Meta inbound/outbound, media re-hosting, playbooks, embeddings, usage rollups,
+  # outbox relay (realtime) and the repeatable-job scheduler. Exactly one process may run "scheduler".
+  worker-core:
+    <<: *app
+    image: ${IMAGE_PREFIX}-worker:${IMAGE_TAG}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      <<: *derived-env
+      WORKER_ROLES: ${WORKER_CORE_ROLES:-inbound,outbound,media,playbooks,knowledge,usage,outbox,scheduler}
+      WORKER_CONCURRENCY: ${WORKER_CORE_CONCURRENCY:-10}
+      WORKER_HEALTH_PORT: "4200"
+    stop_grace_period: 60s # let in-flight jobs finish
+    networks: [edge, data] # edge = egress to Meta Graph / R2
+    healthcheck: *node-healthcheck
+    deploy:
+      resources:
+        limits: { cpus: "${WORKER_CORE_CPUS:-1.0}", memory: "${WORKER_CORE_MEMORY:-768m}" }
+
+  # LLM replies isolated so slow model calls never starve inbound/outbound processing.
+  worker-ai:
+    <<: *app
+    image: ${IMAGE_PREFIX}-worker:${IMAGE_TAG}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      <<: *derived-env
+      WORKER_ROLES: ai
+      WORKER_CONCURRENCY: ${WORKER_AI_CONCURRENCY:-20}
+      WORKER_HEALTH_PORT: "4200"
+    stop_grace_period: 60s
+    networks: [edge, data]
+    healthcheck: *node-healthcheck
+    deploy:
+      resources:
+        limits: { cpus: "${WORKER_AI_CPUS:-1.0}", memory: "${WORKER_AI_MEMORY:-768m}" }
+
+  # One-shot: applies packages/db migrations as the owner role and re-grants DML to the runtime role.
+  # Idempotent; every app service waits for it to exit 0.
+  migrate:
+    <<: *app
+    image: ${IMAGE_PREFIX}-api:${IMAGE_TAG}
+    restart: "no"
+    working_dir: /app
+    command: ["node", "packages/db/dist/scripts/migrate.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *derived-env
+      DATABASE_MIGRATION_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-ecom}
+    healthcheck:
+      disable: true
+    networks: [data]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: "512m" }
+
+  ############################ realtime ############################
+  centrifugo:
+    image: centrifugo/centrifugo:v6
+    restart: unless-stopped
+    command: ["centrifugo", "--config", "/centrifugo/config.json"]
+    environment:
+      CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY: ${CENTRIFUGO_TOKEN_HMAC_SECRET:?CENTRIFUGO_TOKEN_HMAC_SECRET is required}
+      CENTRIFUGO_HTTP_API_KEY: ${CENTRIFUGO_API_KEY:?CENTRIFUGO_API_KEY is required}
+      CENTRIFUGO_CLIENT_ALLOWED_ORIGINS: ${CENTRIFUGO_ALLOWED_ORIGINS:-https://${DOMAIN}}
+      CENTRIFUGO_LOG_LEVEL: ${CENTRIFUGO_LOG_LEVEL:-info}
+    volumes:
+      - ./centrifugo/config.json:/centrifugo/config.json:ro
+    networks: [edge]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits: { cpus: "${CENTRIFUGO_CPUS:-0.5}", memory: "${CENTRIFUGO_MEMORY:-256m}" }
+    logging: *logging
+
+  ############################ data ############################
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-ecom}
+      APP_DB_USER: ${APP_DB_USER:-ecom_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD is required}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C.UTF-8 --data-checksums
+      TZ: UTC
+    # Tuned for a 4 vCPU / 8 GB VPS shared with the app containers; override via .env (PG_*).
+    command:
+      - postgres
+      - -c
+      - max_connections=${PG_MAX_CONNECTIONS:-150}
+      - -c
+      - shared_buffers=${PG_SHARED_BUFFERS:-1GB}
+      - -c
+      - effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-3GB}
+      - -c
+      - work_mem=${PG_WORK_MEM:-16MB}
+      - -c
+      - maintenance_work_mem=${PG_MAINTENANCE_WORK_MEM:-256MB}
+      - -c
+      - wal_buffers=16MB
+      - -c
+      - min_wal_size=512MB
+      - -c
+      - max_wal_size=${PG_MAX_WAL_SIZE:-2GB}
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - random_page_cost=1.1
+      - -c
+      - effective_io_concurrency=200
+      - -c
+      - max_worker_processes=${PG_MAX_WORKER_PROCESSES:-4}
+      - -c
+      - max_parallel_workers=${PG_MAX_PARALLEL_WORKERS:-4}
+      - -c
+      - max_parallel_workers_per_gather=2
+      - -c
+      - max_parallel_maintenance_workers=2
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=top
+      - -c
+      - idle_in_transaction_session_timeout=60s
+      - -c
+      - log_min_duration_statement=${PG_LOG_MIN_DURATION_MS:-1000}
+      - -c
+      - log_checkpoints=on
+      - -c
+      - log_lock_waits=on
+      - -c
+      - log_temp_files=0
+      - -c
+      - log_autovacuum_min_duration=1s
+      - -c
+      - autovacuum_max_workers=3
+      - -c
+      - autovacuum_vacuum_scale_factor=0.05
+      - -c
+      - autovacuum_analyze_scale_factor=0.02
+      - -c
+      - timezone=UTC
+    shm_size: 512mb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # 10-create-app-role.sh (copied from packages/db/sql by CI) creates the RLS-bound runtime role on first init.
+      - ./postgres/initdb:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "${POSTGRES_CPUS:-2.0}", memory: "${POSTGRES_MEMORY:-2560m}" }
+    logging: *logging
+
+  redis:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    # AOF persistence (fsync every second) + RDB snapshots; BullMQ requires maxmemory-policy noeviction.
+    command:
+      - valkey-server
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --auto-aof-rewrite-percentage
+      - "100"
+      - --auto-aof-rewrite-min-size
+      - 64mb
+      - --save
+      - "900 1 300 100"
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-512mb}
+      - --maxmemory-policy
+      - noeviction
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+      VALKEYCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redisdata:/data
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "${REDIS_CPUS:-0.5}", memory: "${REDIS_MEMORY:-768m}" }
+    logging: *logging
+
+networks:
+  # Ingress from Caddy + outbound internet (Meta Graph, LLM providers, R2).
+  edge:
+    driver: bridge
+  # Postgres/Redis only; no route to the internet, nothing published on the host.
+  data:
+    driver: bridge
+    internal: true
+
+volumes:
+  pgdata:
+  redisdata:
+  caddy_data:
+  caddy_config:

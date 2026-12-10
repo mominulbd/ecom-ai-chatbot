@@ -1,0 +1,73 @@
+{
+  "title": "Comments",
+  "subtitle": "Facebook and Instagram post comments",
+  "searchPlaceholder": "Search comments or names",
+  "channelLabel": "Channel",
+  "channels": { "all": "All" },
+  "back": "Back to posts",
+  "statusLabel": "Comment status",
+  "status": { "all": "All", "unreplied": "Unreplied", "replied": "Replied", "hidden": "Hidden", "failed": "Failed" },
+  "posts": {
+    "title": "Posts",
+    "all": "All posts",
+    "allHint": "{count} comments loaded",
+    "untitled": "Post without caption",
+    "comments": "{count} comments",
+    "viewPost": "View post"
+  },
+  "empty": {
+    "title": "No comments yet",
+    "description": "Connect your Facebook Page or Instagram account to reply to, hide and DM commenters from here.",
+    "cta": "Connect channels",
+    "allCaughtUp": "All caught up",
+    "allCaughtUpHint": "Every comment has a reply. AI answers new ones automatically when comment replies are on.",
+    "noResults": "No comments match",
+    "noResultsHint": "Try another status, channel or search."
+  },
+  "intent": {
+    "price_query": "Price question",
+    "order_intent": "Wants to order",
+    "product_question": "Product question",
+    "complaint": "Complaint",
+    "praise": "Praise",
+    "spam": "Spam",
+    "other": "Other"
+  },
+  "card": {
+    "reply": "Reply",
+    "replyAgain": "Reply again",
+    "privateReply": "Private reply",
+    "privateHint": "Send one private message to this person in Messenger/Instagram (Meta allows one per comment, within 7 days).",
+    "privateAlreadySent": "A private reply was already sent for this comment.",
+    "privateExpired": "Private replies are only allowed within 7 days of the comment.",
+    "hide": "Hide",
+    "unhide": "Unhide",
+    "hiddenBadge": "Hidden",
+    "aiSuggest": "AI suggest",
+    "suggestFailed": "AI couldn't suggest a reply",
+    "publicByAi": "AI replied publicly",
+    "publicByAgent": "Team replied publicly",
+    "privateByAi": "AI sent a private message",
+    "privateByAgent": "Team sent a private message",
+    "openConversation": "Open chat",
+    "error": "Last action failed: {reason}",
+    "publicSent": "Reply posted",
+    "publicFailed": "Couldn't post the reply",
+    "privateSent": "Private message sent",
+    "privateFailed": "Couldn't send the private message",
+    "hidden": "Comment hidden",
+    "unhidden": "Comment visible again",
+    "hideFailed": "Couldn't change comment visibility"
+  },
+  "composer": {
+    "publicTitle": "Public reply to {name}",
+    "privateTitle": "Private message to {name}",
+    "publicPlaceholder": "Everyone on the post will see this reply…",
+    "privatePlaceholder": "Only {name} will see this message…",
+    "publicRule": "Visible to everyone on the post",
+    "privateRule": "One private message per comment",
+    "sendPublic": "Post reply",
+    "sendPrivate": "Send message",
+    "cancel": "Cancel"
+  }
+}

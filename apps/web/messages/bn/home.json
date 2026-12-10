@@ -1,0 +1,93 @@
+{
+  "greeting": {
+    "morning": "শুভ সকাল, {name}",
+    "afternoon": "শুভ দুপুর, {name}",
+    "evening": "শুভ সন্ধ্যা, {name}",
+    "night": "শুভ রাত্রি, {name}"
+  },
+  "subtitle": "{workspace}-এর আজকের অবস্থা এক নজরে",
+  "range": {
+    "label": "সময়সীমা",
+    "today": "আজ",
+    "7d": "৭ দিন",
+    "30d": "৩০ দিন"
+  },
+  "kpi": {
+    "conversations": "কথোপকথন",
+    "aiHandled": "AI নিজেই সামলেছে",
+    "waiting": "মানুষের অপেক্ষায়",
+    "orders": "অর্ডার",
+    "vsPrevious": "আগের সময়ের তুলনায়",
+    "noBaseline": "তুলনার মতো আগের ডেটা নেই",
+    "oldestWaiting": "সবচেয়ে পুরনোটি {time} ধরে অপেক্ষা করছে",
+    "noneWaiting": "কেউ অপেক্ষায় নেই — দারুণ!",
+    "ordersValue": "মোট {amount}",
+    "aiRepliesToday": "আজ {count}টি AI উত্তর",
+    "openInbox": "ইনবক্সে দেখুন"
+  },
+  "checklist": {
+    "title": "সেটআপ চেকলিস্ট",
+    "description": "সব ধাপ শেষ করলে আপনার AI পুরোপুরি তৈরি",
+    "progress": "{done}/{total} সম্পন্ন",
+    "optional": "ঐচ্ছিক",
+    "watch": "দেখুন কীভাবে",
+    "start": "শুরু করুন",
+    "doneLabel": "সম্পন্ন",
+    "allDoneTitle": "সেটআপ সম্পূর্ণ 🎉",
+    "allDoneDescription": "আপনার AI সেলস অ্যাসিস্ট্যান্ট পুরোপুরি তৈরি। নতুন কিছু শিখাতে নলেজ বেস আপডেট করতে থাকুন।",
+    "steps": {
+      "create_workspace": { "title": "ওয়ার্কস্পেস তৈরি", "description": "ব্যবসার নাম ও ধরন" },
+      "connect_facebook": { "title": "Facebook পেজ কানেক্ট", "description": "Messenger আর কমেন্টে AI উত্তর" },
+      "connect_instagram": { "title": "Instagram কানেক্ট", "description": "ডিরেক্ট মেসেজে AI উত্তর" },
+      "connect_whatsapp": { "title": "WhatsApp কানেক্ট", "description": "বিজনেস অ্যাপ চালু রেখেই" },
+      "add_products": { "title": "প্রোডাক্ট যোগ করুন", "description": "দাম, ভ্যারিয়েন্ট আর স্টক" },
+      "set_delivery_zones": { "title": "ডেলিভারি চার্জ ঠিক করুন", "description": "ঢাকার ভেতরে ও বাইরে" },
+      "configure_ai": { "title": "AI পারসোনা সেট করুন", "description": "টোন, সম্বোধন আর ভাষা" },
+      "add_knowledge": { "title": "নলেজ যোগ করুন", "description": "রিটার্ন পলিসি, সাইজ গাইড, FAQ" },
+      "test_in_lab": { "title": "টেস্ট ল্যাবে পরীক্ষা", "description": "কাস্টমার সেজে AI-কে প্রশ্ন করুন" },
+      "invite_team": { "title": "টিম আমন্ত্রণ", "description": "মডারেটরদের ইনবক্সে যোগ করুন" }
+    }
+  },
+  "recent": {
+    "title": "সাম্প্রতিক কথোপকথন",
+    "description": "সর্বশেষ মেসেজগুলো",
+    "viewAll": "ইনবক্স খুলুন",
+    "ai": "AI",
+    "human": "মানুষ",
+    "waiting": "অপেক্ষমাণ",
+    "you": "আপনি:",
+    "noPreview": "সংযুক্তি",
+    "emptyTitle": "এখনো কোনো কথোপকথন নেই",
+    "emptyDescription": "চ্যানেল কানেক্ট হলে কাস্টমারের মেসেজ এখানে দেখাবে। তার আগে টেস্ট ল্যাবে AI পরীক্ষা করে নিন।",
+    "emptyConnect": "চ্যানেল কানেক্ট করুন",
+    "emptyTest": "টেস্ট ল্যাব খুলুন"
+  },
+  "handoff": {
+    "title": "মানুষের সাহায্য দরকার",
+    "description": "AI এই কথোপকথনগুলো আপনার টিমের কাছে দিয়েছে",
+    "reply": "উত্তর দিন",
+    "emptyTitle": "সব ঠিকঠাক",
+    "emptyDescription": "এই মুহূর্তে কেউ মানুষের অপেক্ষায় নেই।"
+  },
+  "ai": {
+    "title": "AI অ্যাসিস্ট্যান্ট",
+    "repliesToday": "আজকের AI উত্তর",
+    "description": "AI কেমন উত্তর দিচ্ছে তা টেস্ট ল্যাবে নিয়মিত পরীক্ষা করুন, আর নতুন প্রশ্ন এলে নলেজ বেসে উত্তর যোগ করুন।",
+    "testLab": "টেস্ট ল্যাব",
+    "knowledge": "নলেজ বেস",
+    "persona": "পারসোনা"
+  },
+  "quick": {
+    "title": "দ্রুত কাজ",
+    "addProduct": "প্রোডাক্ট যোগ",
+    "newOrder": "নতুন অর্ডার",
+    "invite": "টিম আমন্ত্রণ",
+    "channels": "চ্যানেল"
+  },
+  "help": {
+    "title": "ভিডিওতে শিখুন",
+    "description": "ছোট বাংলা ভিডিওতে সেটআপের প্রতিটি ধাপ",
+    "open": "সব টিউটোরিয়াল",
+    "minutes": "{count} মিনিট"
+  }
+}

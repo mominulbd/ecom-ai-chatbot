@@ -1,0 +1,208 @@
+{
+  "title": "চ্যানেল",
+  "description": "ফেসবুক পেজ, ইনস্টাগ্রাম আর হোয়াটসঅ্যাপ কানেক্ট করুন। সব মেসেজ আর কমেন্ট আসবে এক ইনবক্সে, আর AI উত্তর দেবে প্রতিটি চ্যানেলে।",
+  "helpLink": "সেটআপ ভিডিও দেখুন",
+  "readOnlyNotice": "শুধু ওনার আর অ্যাডমিন চ্যানেল কানেক্ট বা পরিবর্তন করতে পারবেন।",
+  "summary": {
+    "connected": "কানেক্টেড",
+    "healthy": "ঠিকঠাক চলছে",
+    "attention": "মনোযোগ দরকার",
+    "lastEvent": "সর্বশেষ অ্যাক্টিভিটি",
+    "never": "এখনও কোনো অ্যাক্টিভিটি নেই"
+  },
+  "types": {
+    "messenger": "Messenger",
+    "fb_comments": "Facebook কমেন্ট",
+    "instagram": "Instagram",
+    "whatsapp": "WhatsApp"
+  },
+  "cards": {
+    "recommended": "এখান থেকে শুরু করুন",
+    "connectedCount": "{count}টি কানেক্টেড",
+    "notConnected": "কানেক্ট করা হয়নি",
+    "facebook": {
+      "title": "Facebook পেজ",
+      "description": "আপনার পেজের Messenger চ্যাট আর পোস্টের কমেন্ট।",
+      "f1": "Messenger-এ AI উত্তর দেবে বাংলা, বাংলিশ আর ইংরেজিতে",
+      "f2": "কমেন্টের উত্তর দেবে, সাথে ইনবক্সে প্রাইভেট মেসেজ",
+      "f3": "স্প্যাম কমেন্ট নিজে থেকেই লুকিয়ে ফেলবে",
+      "connect": "Facebook পেজ কানেক্ট করুন",
+      "addMore": "আরেকটি পেজ যোগ করুন"
+    },
+    "instagram": {
+      "title": "Instagram",
+      "description": "Instagram DM, স্টোরি রিপ্লাই আর পোস্টের কমেন্ট।",
+      "f1": "Business আর Creator অ্যাকাউন্টে কাজ করে",
+      "f2": "\"দাম কত?\" কমেন্টে সরাসরি DM",
+      "f3": "Facebook পেজ লাগবে না",
+      "connect": "Instagram কানেক্ট করুন",
+      "addMore": "আরেকটি অ্যাকাউন্ট যোগ করুন"
+    },
+    "whatsapp": {
+      "title": "WhatsApp",
+      "description": "অফিশিয়াল Cloud API দিয়ে WhatsApp Business চ্যাট।",
+      "f1": "ফোনের WhatsApp Business অ্যাপও আগের মতোই চালাতে পারবেন",
+      "f2": "Meta-র অফিশিয়াল API: নম্বর ব্যান হওয়ার ঝুঁকি নেই",
+      "f3": "আগের ৬ মাসের চ্যাট হিস্ট্রি চলে আসবে",
+      "connect": "WhatsApp কানেক্ট করুন",
+      "addMore": "আরেকটি নম্বর যোগ করুন"
+    },
+    "notConfigured": "এখনও চালু হয়নি। সাপোর্টে যোগাযোগ করুন।"
+  },
+  "list": {
+    "title": "কানেক্টেড অ্যাকাউন্ট",
+    "description": "হেলথ নিজে থেকেই চেক হয়। Meta ওয়েবহুক বন্ধ করে দিলে আমরা আবার চালু করে দিই।",
+    "emptyTitle": "এখনও কোনো চ্যানেল কানেক্ট করা হয়নি",
+    "emptyDescription": "আগে আপনার Facebook পেজ কানেক্ট করুন। বাংলাদেশে বেশিরভাগ কাস্টমার ওখানেই মেসেজ দেন।",
+    "ai": "AI উত্তর",
+    "connectedBy": "কানেক্ট করেছেন {name}",
+    "connectedOn": "কানেক্ট হয়েছে {date}",
+    "lastEvent": "সর্বশেষ মেসেজ {time}",
+    "noEvents": "এখনও কোনো মেসেজ আসেনি",
+    "copyId": "আইডি কপি করুন",
+    "idCopied": "আইডি কপি হয়েছে"
+  },
+  "status": {
+    "active": "চালু",
+    "needs_reauth": "আবার কানেক্ট করতে হবে",
+    "error": "সমস্যা",
+    "disconnected": "ডিসকানেক্টেড"
+  },
+  "level": {
+    "healthy": "ঠিকঠাক",
+    "at_risk": "ঝুঁকিতে",
+    "broken": "কাজ করছে না"
+  },
+  "actions": {
+    "menu": "চ্যানেলের অপশন",
+    "viewHealth": "হেলথ দেখুন",
+    "checkNow": "এখনই চেক করুন",
+    "resubscribe": "ওয়েবহুক ঠিক করুন",
+    "reconnect": "আবার কানেক্ট করুন",
+    "rename": "নাম বদলান",
+    "disconnect": "ডিসকানেক্ট"
+  },
+  "rename": {
+    "title": "চ্যানেলের নাম বদলান",
+    "label": "ইনবক্সে যে নাম দেখাবে",
+    "save": "নাম সেভ করুন"
+  },
+  "disconnect": {
+    "title": "{name} ডিসকানেক্ট করবেন?",
+    "description": "এই {type} থেকে নতুন মেসেজ আর আসবে না, AI-ও উত্তর দেবে না। আগের কথোপকথন আর অর্ডার থেকে যাবে।",
+    "pageNote": "Messenger আর Facebook কমেন্ট আলাদা: একটা বন্ধ করলেও অন্যটা চলতে থাকবে।",
+    "confirm": "হ্যাঁ, ডিসকানেক্ট করুন",
+    "typeToConfirm": "যেকোনো সময় আবার কানেক্ট করতে পারবেন।"
+  },
+  "health": {
+    "title": "চ্যানেলের হেলথ",
+    "description": "Meta-র সাথে কী কী চেক করেছি, আর কিছু ভুল থাকলে কীভাবে ঠিক করবেন।",
+    "checkedAt": "চেক করা হয়েছে {time}",
+    "notChecked": "এখনও চেক করা হয়নি",
+    "recheck": "আবার চেক করুন",
+    "allGood": "সব ঠিক আছে। মেসেজ আসছে, AI উত্তরও দিতে পারছে।",
+    "whatsappQuality": "কোয়ালিটি রেটিং",
+    "whatsappTier": "মেসেজিং লিমিট",
+    "whatsappNumber": "ফোন নম্বর",
+    "coexistence": "Business অ্যাপ যুক্ত",
+    "lastError": "সর্বশেষ সমস্যা",
+    "checks": {
+      "token_valid": "অ্যাক্সেস টোকেন",
+      "webhook_subscribed": "ওয়েবহুক",
+      "permissions": "পারমিশন",
+      "recent_events": "সাম্প্রতিক অ্যাক্টিভিটি",
+      "send_errors": "মেসেজ পাঠানো",
+      "ig_message_access": "Instagram মেসেজ অ্যাক্সেস",
+      "wa_quality": "WhatsApp কোয়ালিটি",
+      "wa_coexistence": "Coexistence",
+      "business_agent_conflict": "Meta Business AI"
+    },
+    "state": {
+      "ok": "ঠিক আছে",
+      "warn": "সতর্কতা",
+      "fail": "সমস্যা",
+      "unknown": "অজানা"
+    },
+    "token_missing": "কোনো অ্যাক্সেস টোকেন নেই। চ্যানেলটি আবার কানেক্ট করুন।",
+    "token_invalid": "Meta টোকেনটি বাতিল করেছে (পাসওয়ার্ড বদলানো, অ্যাপ সরানো বা পারমিশন তুলে নেওয়া)। ঠিক করতে আবার কানেক্ট করুন।",
+    "token_expiring": "টোকেনের মেয়াদ শিগগিরই শেষ হবে। আমরা রিফ্রেশ করার চেষ্টা করব; এটা থেকে গেলে আবার কানেক্ট করুন।",
+    "check_failed": "চেক করার জন্য Meta-র সাথে যোগাযোগ করা যায়নি। আমরা নিজে থেকেই আবার চেষ্টা করব।",
+    "permissions_missing": "কিছু পারমিশন দেওয়া হয়নি। আবার কানেক্ট করে Meta যা চায় সব অনুমতি দিন।",
+    "webhook_missing": "Meta নতুন মেসেজ পাঠাচ্ছে না। \"ওয়েবহুক ঠিক করুন\" চাপুন।",
+    "webhook_fields_missing": "কিছু ধরনের মেসেজ সাবস্ক্রাইব করা নেই। \"ওয়েবহুক ঠিক করুন\" চাপুন।",
+    "webhook_resubscribed": "Meta ওয়েবহুক বন্ধ করে দিয়েছিল। আমরা নিজে থেকেই আবার চালু করে দিয়েছি।",
+    "wa_quality_low": "WhatsApp কোয়ালিটি কম। Meta এই নম্বরে লিমিট দিতে পারে। অপ্রয়োজনীয় প্রোমোশনাল মেসেজ এড়িয়ে চলুন।",
+    "wa_quality_medium": "WhatsApp কোয়ালিটি মাঝারিতে নেমেছে। ব্লক আর রিপোর্টের দিকে খেয়াল রাখুন।",
+    "wa_coexistence_on": "এই নম্বর WhatsApp Business অ্যাপেও চলছে। অ্যাপ থেকে দেওয়া উত্তরও ইনবক্সে দেখা যাবে।",
+    "wa_not_registered": "নম্বরটি এখনও Cloud API-তে রেজিস্টার হয়নি। আমরা চেষ্টা চালিয়ে যাচ্ছি; এটা থেকে গেলে আবার কানেক্ট করুন।",
+    "no_events_yet": "এখনও কোনো মেসেজ আসেনি। চেক করতে একটা টেস্ট মেসেজ পাঠান।",
+    "no_recent_events": "গত ৭ দিনে কোনো মেসেজ আসেনি। কাস্টমাররা মেসেজ দিলে ওয়েবহুক চেক করুন।",
+    "recent_send_errors": "গত ২৪ ঘণ্টায় কিছু উত্তর পাঠানো যায়নি।",
+    "business_agent_conflict": "Meta-র নিজস্ব Business AI কিছু চ্যাটের উত্তর দিচ্ছে। আমাদের AI যেন উত্তর দিতে পারে, তাই Meta Business Suite থেকে ওটা বন্ধ করুন।",
+    "app_removed": "আপনার Meta অ্যাকাউন্ট থেকে Ecom AI Chat সরিয়ে ফেলা হয়েছে। চালু রাখতে আবার কানেক্ট করুন।"
+  },
+  "facebook": {
+    "pickerTitle": "Facebook পেজ বাছাই করুন",
+    "pickerDescription": "এই ওয়ার্কস্পেসে যে পেজগুলো কানেক্ট করতে চান সেগুলো বেছে নিন।",
+    "enableComments": "পোস্টের কমেন্টও সামলাবে",
+    "enableCommentsHint": "AI কমেন্টের উত্তর দেবে, আর কমেন্টকারীকে ইনবক্সে প্রাইভেট মেসেজও পাঠাতে পারবে।",
+    "alreadyConnected": "আগেই কানেক্টেড",
+    "connectedElsewhere": "অন্য ওয়ার্কস্পেসে কানেক্টেড",
+    "missingPermissions": "পারমিশন নেই",
+    "instagramLinked": "Instagram @{username} যুক্ত",
+    "noPagesTitle": "কোনো পেজ পাওয়া যায়নি",
+    "noPagesDescription": "আপনার Facebook অ্যাকাউন্ট কোনো পেজ ম্যানেজ করে না, অথবা আপনি পেজ সিলেক্ট করেননি। আবার চেষ্টা করে পেজটি সিলেক্ট করুন।",
+    "connectSelected": "{count, plural, =0 {একটি পেজ বাছাই করুন} other {#টি পেজ কানেক্ট করুন}}",
+    "selectAll": "সব বাছাই করুন",
+    "tryAgain": "Facebook-এ আবার বাছাই করুন"
+  },
+  "instagram": {
+    "commentsTitle": "Instagram কমেন্ট",
+    "commentsHint": "কমেন্টের উত্তর আর কমেন্ট থেকে DM-এর জন্য কমেন্ট পারমিশন লাগবে।"
+  },
+  "whatsapp": {
+    "dialogTitle": "WhatsApp কানেক্ট করুন",
+    "dialogDescription": "Meta-র একটা উইন্ডোতে Facebook দিয়ে লগইন করে WhatsApp নম্বর বেছে নেবেন।",
+    "modeLabel": "কোন নম্বর?",
+    "coexistenceTitle": "আমার WhatsApp Business অ্যাপের নম্বর",
+    "coexistenceDescription": "ফোনেও চ্যাট চালিয়ে যান। মেসেজ দুই দিকেই সিঙ্ক হবে।",
+    "coexistenceBadge": "সাজেস্টেড",
+    "newNumberTitle": "নতুন নম্বর",
+    "newNumberDescription": "যে নম্বর কোনো WhatsApp অ্যাপে চালু নেই। শুধু Cloud API।",
+    "requirementsTitle": "শুরুর আগে",
+    "req1": "ফোনের WhatsApp Business অ্যাপ আপডেট করা আর খোলা আছে",
+    "req2": "যে Facebook অ্যাকাউন্ট আপনার বিজনেস ম্যানেজ করে, সেটায় লগইন করতে পারবেন",
+    "req3": "শেষ না হওয়া পর্যন্ত এই উইন্ডো খোলা রাখুন",
+    "start": "Facebook দিয়ে এগিয়ে যান",
+    "loadingSdk": "Meta লোড হচ্ছে…",
+    "waiting": "Meta-র উইন্ডোতে ধাপগুলো শেষ করুন…",
+    "finishing": "আপনার নম্বর সেটআপ হচ্ছে…",
+    "sdkFailed": "Meta লগইন লোড হয়নি। অ্যাড ব্লকার বন্ধ করে আবার চেষ্টা করুন।",
+    "cancelled": "WhatsApp সেটআপ বাতিল করা হয়েছে।",
+    "incomplete": "Meta কোনো WhatsApp নম্বর পাঠায়নি। সব ধাপ শেষ করে আবার চেষ্টা করুন।"
+  },
+  "callback": {
+    "facebookTitle": "Facebook কানেক্ট হচ্ছে",
+    "instagramTitle": "Instagram কানেক্ট হচ্ছে",
+    "working": "Meta-র সাথে কথা বলছি। কয়েক সেকেন্ড লাগবে…",
+    "cancelled": "আপনি লগইন বাতিল করেছেন। কিছুই কানেক্ট হয়নি।",
+    "failed": "কানেক্ট করা যায়নি",
+    "missingCode": "Meta লগইন কোড পাঠায়নি। আবার চেষ্টা করুন।",
+    "back": "চ্যানেলে ফিরে যান",
+    "doneTitle": "কানেক্ট হয়েছে!",
+    "doneDescription": "{name} প্রস্তুত। নতুন মেসেজ ইনবক্সে দেখা যাবে।"
+  },
+  "toasts": {
+    "connected": "{count, plural, =1 {চ্যানেল কানেক্ট হয়েছে} other {#টি চ্যানেল কানেক্ট হয়েছে}}",
+    "connectFailed": "কানেক্ট করা যায়নি",
+    "disconnected": "চ্যানেল ডিসকানেক্ট হয়েছে",
+    "disconnectFailed": "ডিসকানেক্ট করা যায়নি",
+    "aiOn": "AI উত্তর চালু হয়েছে",
+    "aiOff": "AI উত্তর বন্ধ হয়েছে",
+    "updateFailed": "পরিবর্তন সেভ করা যায়নি",
+    "healthChecked": "হেলথ চেক শেষ",
+    "healthFailed": "হেলথ চেক করা যায়নি",
+    "renamed": "নাম সেভ হয়েছে",
+    "popupBlocked": "ব্রাউজার পপআপ আটকে দিয়েছে। পেজ বদলে নিয়ে যাচ্ছি…"
+  }
+}

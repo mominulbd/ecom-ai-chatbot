@@ -1,0 +1,28 @@
+{
+  "name": "ecom-ai-chat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.21.0",
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=11.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "clean": "turbo run clean && rm -rf node_modules/.cache",
+    "db:generate": "turbo run db:generate --filter=@ecom/db",
+    "db:migrate": "turbo run db:migrate --filter=@ecom/db",
+    "db:seed": "turbo run db:seed --filter=@ecom/db",
+    "db:studio": "pnpm --filter @ecom/db db:studio"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "turbo": "^2.11.14",
+    "typescript": "^7.0.2"
+  }
+}

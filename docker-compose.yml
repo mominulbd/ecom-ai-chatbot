@@ -1,0 +1,152 @@
+# Local development infrastructure for Ecom AI Chat.
+#
+#   docker compose up -d          # start Postgres, Valkey, Centrifugo, MinIO (+ bucket), Mailpit
+#   pnpm db:migrate && pnpm db:seed
+#   pnpm dev                      # apps run on the host (web :3000, api :4000, ingest :4100, worker health :4200)
+#   docker compose down           # stop (data kept in named volumes); add -v to wipe
+#
+# Values come from the root .env (copy .env.example) with dev-safe fallbacks, so `docker compose up` also works
+# before .env exists. Every port is bound to 127.0.0.1 only. Production uses deploy/docker-compose.prod.yml.
+name: ecom-dev
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: ecom
+      # runtime (RLS-bound) role created by packages/db/sql/create-app-role.sh on first start
+      APP_DB_USER: ${APP_DB_USER:-ecom_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-ecom_app_password}
+      TZ: UTC
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - max_connections=200
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./packages/db/sql/create-app-role.sh:/docker-entrypoint-initdb.d/10-create-app-role.sh:ro
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ecom"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  redis:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    # BullMQ requires maxmemory-policy noeviction.
+    command: ["valkey-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging: *logging
+
+  centrifugo:
+    image: centrifugo/centrifugo:v6
+    restart: unless-stopped
+    command: ["centrifugo", "--config", "/centrifugo/config.json"]
+    environment:
+      # Must equal CENTRIFUGO_TOKEN_HMAC_SECRET used by the API (default matches packages/shared env.ts).
+      CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY: ${CENTRIFUGO_TOKEN_HMAC_SECRET:-dev-centrifugo-hmac-secret-change-me}
+      CENTRIFUGO_HTTP_API_KEY: ${CENTRIFUGO_API_KEY:-}
+      # Dev only: the server API accepts requests without X-API-Key when CENTRIFUGO_API_KEY is empty.
+      CENTRIFUGO_HTTP_API_INSECURE: ${CENTRIFUGO_DEV_HTTP_API_INSECURE:-true}
+      CENTRIFUGO_CLIENT_ALLOWED_ORIGINS: ${CENTRIFUGO_ALLOWED_ORIGINS:-http://localhost:3000 http://127.0.0.1:3000}
+      CENTRIFUGO_ADMIN_ENABLED: "true"
+      CENTRIFUGO_ADMIN_INSECURE: "true"
+      CENTRIFUGO_LOG_LEVEL: ${CENTRIFUGO_LOG_LEVEL:-info}
+    ports:
+      - "127.0.0.1:${CENTRIFUGO_PORT:-8000}:8000"
+    volumes:
+      - ./deploy/centrifugo/config.json:/centrifugo/config.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  # S3-compatible storage. MinIO no longer publishes images to Docker Hub/Quay, so this uses Chainguard's
+  # MinIO build (same server, distroless: no shell, hence no container healthcheck; minio-init waits instead).
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--address", ":9000", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-minioadmin}
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - miniodata:/data
+    logging: *logging
+
+  # One-shot: creates the media bucket (idempotent) with the AWS CLI against MinIO.
+  minio-init:
+    image: amazon/aws-cli:latest
+    restart: "no"
+    depends_on:
+      - minio
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-minioadmin}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-minioadmin}
+      AWS_DEFAULT_REGION: us-east-1
+      BUCKET: ${S3_BUCKET:-ecom-media}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        for i in $$(seq 1 60); do
+          aws --endpoint-url http://minio:9000 s3api list-buckets >/dev/null 2>&1 && break
+          echo "waiting for minio ($$i)"; sleep 1
+        done
+        if aws --endpoint-url http://minio:9000 s3api head-bucket --bucket "$$BUCKET" >/dev/null 2>&1; then
+          echo "bucket $$BUCKET exists"
+        else
+          aws --endpoint-url http://minio:9000 s3api create-bucket --bucket "$$BUCKET"
+          echo "bucket $$BUCKET created"
+        fi
+    logging: *logging
+
+  # Catches outgoing email (invitations, password reset). UI: http://localhost:8025
+  # Use EMAIL_TRANSPORT=smtp and SMTP_URL=smtp://localhost:1025 in .env to route mail here.
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+      MP_MAX_MESSAGES: "2000"
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+    logging: *logging
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

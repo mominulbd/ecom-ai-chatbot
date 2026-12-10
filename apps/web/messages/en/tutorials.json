@@ -1,0 +1,50 @@
+{
+  "searchPlaceholder": "Search videos…",
+  "all": "All",
+  "count": "{count} videos",
+  "minutes": "{count} min",
+  "new": "New",
+  "watch": "Watch",
+  "recommended": {
+    "title": "Recommended for you",
+    "description": "Videos for the setup steps you haven't finished yet"
+  },
+  "categories": {
+    "getting_started": "Getting started",
+    "channels": "Connect channels",
+    "ai_assistant": "AI assistant",
+    "products": "Products & catalog",
+    "orders_delivery": "Orders & delivery",
+    "team_inbox": "Team inbox",
+    "automations": "Automations",
+    "troubleshooting": "Troubleshooting"
+  },
+  "player": {
+    "close": "Close video",
+    "doItNow": "Do this now",
+    "related": "More in {category}",
+    "stuck": "Still stuck?",
+    "contactSupport": "Contact support",
+    "unavailable": "This video can't be played right now.",
+    "openExternally": "Open on YouTube",
+    "lowData": "Tip: videos start in low quality on mobile data. Change quality from the player's settings."
+  },
+  "empty": {
+    "title": "No videos yet",
+    "description": "Setup videos are being recorded. Meanwhile, write to support and we'll help you directly."
+  },
+  "noResults": {
+    "title": "No videos match",
+    "description": "Try a different word or pick another category.",
+    "clear": "Clear search"
+  },
+  "hero": {
+    "eyebrow": "Bangla video guides",
+    "title": "Learn every step in a few minutes",
+    "description": "Short Bangla videos show you how to connect your Page, add products and set up your AI, exactly where people usually get stuck."
+  },
+  "stats": {
+    "videos": "Videos",
+    "minutes": "Minutes in total"
+  }
+}

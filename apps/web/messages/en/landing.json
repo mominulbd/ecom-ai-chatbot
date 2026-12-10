@@ -1,0 +1,103 @@
+{
+  "meta": {
+    "title": "Ecom AI Chat — the AI sales assistant for Facebook sellers",
+    "description": "AI replies in Bangla on Messenger, Instagram and WhatsApp, cash-on-delivery orders from the chat, and one inbox for your whole team."
+  },
+  "nav": {
+    "features": "Features",
+    "how": "How it works",
+    "trust": "Why it's safe",
+    "faq": "FAQ",
+    "signIn": "Sign in",
+    "start": "Start free",
+    "openApp": "Open app"
+  },
+  "hero": {
+    "badge": "Private beta — open to a limited number of sellers",
+    "title": "Your <accent>24-hour</accent> sales assistant on Facebook, Instagram and WhatsApp",
+    "subtitle": "Customers get an answer even at 2 a.m. — in Bangla, Banglish or English. The AI checks your catalog for the right price, takes the order, and hands off to your team when needed.",
+    "primary": "Join the beta",
+    "secondary": "See how it works",
+    "note": "No card required · Start setup in 2 minutes",
+    "worksWith": "Where your customers are"
+  },
+  "mock": {
+    "inbox": "Inbox",
+    "aiHandling": "AI handling",
+    "customer": "Rakib Hasan",
+    "q1": "Bhai, is the blue panjabi available in XL? How much?",
+    "a1": "Yes bhaiya, XL is in stock 😊 It's ৳1,450. Delivery inside Dhaka is ৳70. Shall I place the order?",
+    "q2": "Yes, one please. Mirpur 10",
+    "orderTitle": "Order draft",
+    "orderItem": "Blue panjabi · XL × 1",
+    "orderTotal": "Total ৳1,520 · Cash on delivery",
+    "confirm": "Confirm",
+    "verified": "Price and stock verified",
+    "list1": "Nusrat Jahan",
+    "list1Preview": "Apu, when will I get delivery?",
+    "list2": "Tanvir Ahmed",
+    "list2Preview": "Can you share the size chart?",
+    "list3": "Farhana Islam",
+    "list3Preview": "Order confirmed ✅"
+  },
+  "features": {
+    "eyebrow": "Everything in one place",
+    "title": "It doesn't just reply — it sells for you",
+    "subtitle": "Tired moderators, missed messages and lost orders — solved in one place.",
+    "items": {
+      "bangla": { "title": "Natural Bangla conversations", "description": "The AI replies in the customer's language — Bangla, Banglish or English — in your brand's tone, with the right apu/bhaiya honorifics." },
+      "orders": { "title": "COD orders from the chat", "description": "The AI collects name, phone and address, drafts the order and adds the delivery charge — the customer confirms in one tap." },
+      "inbox": { "title": "One inbox for the whole team", "description": "Messenger, Instagram and WhatsApp together. Assign, note, tag — and take over from the AI in one click." },
+      "comments": { "title": "From comments to inbox", "description": "When a boosted post gets a \"price?\" comment, the AI replies publicly and sends the details by DM." },
+      "voice": { "title": "Understands voice notes", "description": "Bangla voice notes are transcribed so the AI can reply — and your team sees the transcript." },
+      "handoff": { "title": "Hands off when it should", "description": "Angry customers, returns or tricky questions go to your team with a reason and a summary." }
+    }
+  },
+  "how": {
+    "eyebrow": "How it works",
+    "title": "Live in three steps",
+    "steps": {
+      "connect": { "title": "Connect your channels", "description": "Facebook Page, Instagram and WhatsApp — with Meta's official login, in a few clicks." },
+      "teach": { "title": "Teach your AI", "description": "Add products, prices, delivery charges and your policies. Set the tone and language." },
+      "test": { "title": "Test, then go live", "description": "Chat as a customer in the Test Lab. When you're happy, switch the AI on." }
+    }
+  },
+  "trust": {
+    "eyebrow": "An AI you can trust",
+    "title": "An AI you can test is an AI you can trust",
+    "subtitle": "No more worrying that the AI will quote the wrong price.",
+    "items": {
+      "verifier": { "title": "Price & stock verification", "description": "Every reply is checked against your catalog before it's sent. If it doesn't match, it isn't sent." },
+      "testlab": { "title": "Test Lab", "description": "Ask your AI questions as a customer before going live, and see which facts it used." },
+      "official": { "title": "Official Meta APIs", "description": "No unofficial tools — we follow Meta's rules, including the 24-hour messaging window." },
+      "data": { "title": "Your data stays yours", "description": "Tokens are encrypted, and every support access shows up in your audit log." }
+    }
+  },
+  "tutorials": {
+    "eyebrow": "Bangla video tutorials",
+    "title": "Set it up yourself — step by step, on video",
+    "subtitle": "Short 1–4 minute Bangla videos, from connecting channels to your first order.",
+    "items": {
+      "intro": "Ecom AI Chat in 2 minutes",
+      "facebook": "Connect your Facebook Page",
+      "whatsapp": "Connect WhatsApp and keep the Business app",
+      "persona": "AI persona and the Test Lab"
+    }
+  },
+  "faq": {
+    "title": "Frequently asked questions",
+    "items": {
+      "q1": { "q": "Will my Page be at risk of a ban?", "a": "We only use Meta's official APIs and follow Meta's messaging rules (like the 24-hour window). No unofficial automation." },
+      "q2": { "q": "Do I have to stop using the WhatsApp Business app?", "a": "No. With Coexistence you can connect the same number while keeping your Business app." },
+      "q3": { "q": "Can the AI quote a wrong price?", "a": "The AI only takes prices and stock from your catalog, and a verifier checks every reply before sending. If it doesn't match, the reply is held and goes to your team." },
+      "q4": { "q": "What if a customer wants a human?", "a": "The AI immediately hands the conversation to your team with a reason and summary. You can take over at any time." },
+      "q5": { "q": "How do I join the beta?", "a": "Create an account and start setup. You can use products, persona and the Test Lab even before your channels go live." }
+    }
+  },
+  "cta": {
+    "title": "Let the AI answer tonight's messages",
+    "subtitle": "Join the beta — setup takes a few minutes.",
+    "primary": "Create a free account",
+    "secondary": "Sign in"
+  }
+}

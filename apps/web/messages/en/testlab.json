@@ -1,0 +1,73 @@
+{
+  "title": "Test Lab",
+  "description": "Chat with your AI as a customer. For every reply, see what it thought, which tools it used and whether the price check passed.",
+  "channel": "Channel",
+  "sandbox": "Sandbox",
+  "reset": "Start over",
+  "aiOff": "The AI is currently off for real customers. You can still test it here.",
+  "aiOffAction": "Turn on AI",
+  "sessionExpired": "The test session expired — started a new one",
+  "footnote": "Nothing in Test Lab reaches real customers and no orders are created. Sessions are deleted after 24 hours.",
+  "chat": {
+    "inStock": "In stock",
+    "outOfStock": "Out of stock",
+    "placeholder": "Write like a customer…",
+    "send": "Send",
+    "subtitle": "Test conversation",
+    "emptyTitle": "Ask as a customer",
+    "emptyDescription": "Start with one of these or write your own.",
+    "inspect": "Inspect this reply",
+    "verified": "Check passed",
+    "notVerified": "Check failed",
+    "handoff": "Handoff",
+    "retry": "Send again"
+  },
+  "suggestions": {
+    "price": "আপু, এই ড্রেসটার দাম কত?",
+    "delivery": "ঢাকার বাইরে ডেলিভারি চার্জ কত?",
+    "banglish": "eta ki available ache? M size lagbe",
+    "order": "I want to order 2 pieces",
+    "human": "I want to talk to a person"
+  },
+  "inspector": {
+    "emptyTitle": "The AI's reasoning shows up here",
+    "emptyDescription": "Send a message, then click any AI reply to see the model, tools and information it used.",
+    "title": "Reply analysis",
+    "replyN": "AI reply #{n}",
+    "verifierPassed": "Check passed",
+    "verifierFailed": "Check failed",
+    "handoff": "Handoff",
+    "model": "Model",
+    "latency": "Latency",
+    "ms": "{n} ms",
+    "confidence": "Confidence",
+    "language": "Language",
+    "languages": {
+      "bn": "Bangla",
+      "banglish": "Banglish",
+      "en": "English",
+      "mixed": "Mixed"
+    },
+    "tokensIn": "Input tokens",
+    "tokensOut": "Output tokens",
+    "verifierTitle": "Price & stock check",
+    "verifierPassedHint": "Prices, stock and delivery charges in the reply match your catalog.",
+    "verifierFailedHint": "The reply was blocked by the check, so it would not have been sent to a real customer.",
+    "handoffTitle": "Handoff to a human",
+    "handoffYes": "This conversation would go to your team.",
+    "handoffReason": "Reason: {reason}",
+    "handoffNo": "The AI handled it — no handoff needed.",
+    "toolsTitle": "Tool calls",
+    "toolsNone": "No tools were needed for this reply.",
+    "args": "Input",
+    "result": "Result",
+    "sourcesTitle": "Information used",
+    "sourcesNone": "No knowledge base or catalog information was needed.",
+    "sourceKinds": {
+      "knowledge_item": "Q&A",
+      "knowledge_chunk": "Document",
+      "product": "Product",
+      "delivery_zone": "Delivery"
+    }
+  }
+}

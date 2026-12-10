@@ -1,0 +1,162 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore: [main] # main is verified by deploy.yml, which calls this workflow before building images
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  TURBO_TELEMETRY_DISABLED: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+  FORCE_COLOR: "1"
+
+jobs:
+  verify:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: ecom
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ecom"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: valkey/valkey:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      NODE_ENV: test
+      LOG_LEVEL: warn
+      DATABASE_URL: postgres://ecom_app:ecom_app_password@localhost:5432/ecom
+      DATABASE_MIGRATION_URL: postgres://postgres:postgres@localhost:5432/ecom
+      DB_APP_ROLE: ecom_app
+      REDIS_URL: redis://localhost:6379
+      REDIS_PREFIX: ci
+      # Test-only values (not secrets): a fixed 32-byte key and auth secret.
+      APP_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
+      CENTRIFUGO_TOKEN_HMAC_SECRET: ci-centrifugo-hmac-secret
+      SEED_SUPERADMIN_PASSWORD: CiAdmin!2027
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Restore Turborepo cache
+        uses: actions/cache@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Create runtime database role (RLS-bound, like production)
+        run: |
+          docker exec -i -e APP_DB_USER=ecom_app -e APP_DB_PASSWORD=ecom_app_password \
+            "${{ job.services.postgres.id }}" sh -s < packages/db/sql/create-app-role.sh
+
+      - name: Migrate
+        run: pnpm db:migrate
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build
+        run: pnpm build
+
+  infra:
+    name: Docker, compose and scripts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh packages/db/sql/create-app-role.sh
+
+      - name: Hadolint
+        run: |
+          for f in docker/*.Dockerfile; do
+            echo "::group::$f"
+            docker run --rm -i hadolint/hadolint:latest hadolint --ignore DL3018 --ignore DL3016 --ignore DL3059 - < "$f"
+            echo "::endgroup::"
+          done
+
+      - name: Validate compose files
+        run: |
+          docker compose -f docker-compose.yml config -q
+          tmp="$(mktemp -d)"
+          cp -r deploy/. "$tmp/"
+          sed -e 's/__generate_hex_32__/0123456789abcdef0123456789abcdef/' \
+              -e 's#__generate_base64_32__#MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=#' \
+              -e 's/__set_a_strong_password__/Ci-Placeholder-1/' deploy/env.prod.example > "$tmp/.env"
+          printf 'IMAGE_PREFIX=ghcr.io/example/ecom-ai-chat\nIMAGE_TAG=ci\n' > "$tmp/.release.env"
+          docker compose -f "$tmp/docker-compose.prod.yml" --project-directory "$tmp" \
+            --env-file "$tmp/.env" --env-file "$tmp/.release.env" config -q
+
+      - name: Validate Caddyfile
+        run: |
+          docker run --rm -e DOMAIN=app.example.com -e ACME_EMAIL=ops@example.com \
+            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+
+      - name: Validate Centrifugo config
+        run: |
+          docker run --rm -e CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY=ci-hmac-secret-0123 -e CENTRIFUGO_HTTP_API_KEY=ci \
+            -v "$PWD/deploy/centrifugo/config.json:/centrifugo/config.json:ro" centrifugo/centrifugo:v6 \
+            centrifugo checkconfig --config /centrifugo/config.json
+
+  # Pull requests only: prove every image still builds (no push). main builds + pushes in deploy.yml.
+  docker:
+    name: Docker build (${{ matrix.svc }})
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { svc: web, dockerfile: docker/web.Dockerfile, app: web }
+          - { svc: api, dockerfile: docker/backend.Dockerfile, app: api }
+          - { svc: ingest, dockerfile: docker/backend.Dockerfile, app: ingest }
+          - { svc: worker, dockerfile: docker/backend.Dockerfile, app: worker }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          build-args: |
+            APP=${{ matrix.app }}
+          push: false
+          cache-from: type=gha,scope=${{ matrix.svc }}

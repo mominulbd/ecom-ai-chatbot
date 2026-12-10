@@ -1,0 +1,129 @@
+{
+  "title": "Set up your AI sales assistant",
+  "subtitle": "5 simple steps — about 10 minutes",
+  "stepOf": "Step {current} of {total}",
+  "exit": "I'll do this later",
+  "skipStep": "Skip this step for now",
+  "finish": "Finish setup",
+  "steps": {
+    "business": {
+      "title": "Business info",
+      "hint": "Name and type"
+    },
+    "channels": {
+      "title": "Connect channels",
+      "hint": "Facebook, Instagram, WhatsApp"
+    },
+    "products": {
+      "title": "Add products",
+      "hint": "Manual or CSV"
+    },
+    "persona": {
+      "title": "AI persona",
+      "hint": "Tone and language"
+    },
+    "testlab": {
+      "title": "Test Lab",
+      "hint": "Try your AI"
+    }
+  },
+  "business": {
+    "heading": "Tell us about your business",
+    "description": "This helps the AI understand what you sell and how to talk to your customers.",
+    "name": "Business name",
+    "namePlaceholder": "e.g. Rongdhonu Fashion",
+    "nameHint": "The name you use on your Facebook Page",
+    "type": "Business type",
+    "typePlaceholder": "Choose one",
+    "phone": "Business mobile number",
+    "phonePlaceholder": "01XXXXXXXXX",
+    "phoneHint": "Optional — for order and urgent notifications",
+    "phoneInvalid": "Enter a valid Bangladeshi mobile number (01XXXXXXXXX)",
+    "language": "Main language with customers",
+    "languageBn": "বাংলা",
+    "languageEn": "English",
+    "nameMin": "Name must be at least 2 characters",
+    "typeRequired": "Choose a business type",
+    "submit": "Save and continue",
+    "created": "Workspace created",
+    "updated": "Business info updated",
+    "error": "Couldn't save. Please try again.",
+    "types": {
+      "fashion": "Fashion & clothing",
+      "cosmetics": "Cosmetics & beauty",
+      "electronics": "Electronics",
+      "food": "Food & home-made",
+      "grocery": "Grocery",
+      "home_decor": "Home decor",
+      "health": "Health & wellness",
+      "kids": "Kids' products",
+      "books": "Books",
+      "gadgets_accessories": "Gadgets & accessories",
+      "jewelry": "Jewelry",
+      "other": "Other"
+    }
+  },
+  "channels": {
+    "heading": "Where do customers message you?",
+    "description": "Connect a channel so the AI can answer messages there. Each channel goes live after Meta approval — until then you can test everything in the Test Lab.",
+    "facebook": {
+      "title": "Facebook Page",
+      "description": "Messenger messages and post comments"
+    },
+    "instagram": {
+      "title": "Instagram",
+      "description": "Direct messages (professional account required)"
+    },
+    "whatsapp": {
+      "title": "WhatsApp",
+      "description": "Connect while keeping your WhatsApp Business app"
+    },
+    "connected": "Connected",
+    "notConnected": "Not connected",
+    "connect": "Connect on the Channels page",
+    "tip": "Tip: start with your Facebook Page — most orders come from there."
+  },
+  "products": {
+    "heading": "Add your products",
+    "description": "The AI only quotes prices and stock from your catalog — it can't make prices up.",
+    "manual": {
+      "title": "Add one by one",
+      "description": "Photos, price, size/colour variants and stock"
+    },
+    "csv": {
+      "title": "Import from CSV",
+      "description": "Many products at once — a file saved from Excel"
+    },
+    "open": "Open Products",
+    "done": "Products added"
+  },
+  "persona": {
+    "heading": "How should your AI talk?",
+    "description": "Set the tone (friendly or professional), honorifics (apu/bhaiya) and reply language.",
+    "points": {
+      "tone": "A tone that matches your brand",
+      "honorific": "Respectful forms of address",
+      "language": "Replies in the language the customer writes in"
+    },
+    "open": "Set up persona",
+    "done": "Persona set"
+  },
+  "testlab": {
+    "heading": "Test your AI before going live",
+    "description": "Chat as a customer — ask about prices, delivery charges, orders. You'll also see which facts the AI used.",
+    "samples": {
+      "price": "How much is the red jamdani?",
+      "delivery": "What's the delivery charge outside Dhaka?",
+      "order": "I want 2 pieces, how do I order?"
+    },
+    "open": "Open Test Lab",
+    "done": "Tested"
+  },
+  "complete": {
+    "title": "Great! Setup is almost done",
+    "description": "You can finish the remaining steps any time from the checklist on Home.",
+    "goHome": "Go to Home"
+  },
+  "watchVideo": "Learn by video",
+  "progress": "{done} of {total} steps done"
+}

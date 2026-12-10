@@ -1,0 +1,364 @@
+{
+  "list": {
+    "title": "ইনবক্স",
+    "openCount": "{count}টি খোলা",
+    "moreFilters": "ফিল্টার",
+    "statusLabel": "অবস্থা",
+    "status": {
+      "open": "খোলা",
+      "pending": "অপেক্ষমাণ",
+      "closed": "সমাধান হয়েছে"
+    },
+    "channelLabel": "চ্যানেল",
+    "allChannels": "সব চ্যানেল",
+    "unreadOnly": "শুধু না-পড়া",
+    "searchPlaceholder": "নাম, ফোন বা মেসেজ খুঁজুন",
+    "viewsLabel": "ইনবক্স ভিউ",
+    "filters": {
+      "all": "সব",
+      "mine": "আমার",
+      "unassigned": "অ্যাসাইন হয়নি",
+      "waiting": "মানুষ দরকার",
+      "ai": "AI চালাচ্ছে",
+      "human": "টিম"
+    },
+    "noResults": {
+      "title": "কোনো কথোপকথন মেলেনি",
+      "description": "অন্য ফিল্টার দিন বা সার্চ মুছে দেখুন।",
+      "reset": "ফিল্টার রিসেট করুন"
+    },
+    "empty": {
+      "title": "সব কাজ শেষ",
+      "description": "Messenger, Instagram আর WhatsApp-এর নতুন মেসেজ এখানে আসবে।"
+    },
+    "endOfList": "আর কিছু নেই",
+    "row": {
+      "you": "আপনি:",
+      "noPreview": "এখনো কোনো মেসেজ নেই",
+      "needsHuman": "মানুষ দরকার",
+      "ai": "AI",
+      "human": "টিম",
+      "waiting": "{time} অপেক্ষায়",
+      "waitingHint": "কাস্টমার শেষ মেসেজ দিয়েছেন, উত্তরের অপেক্ষায় আছেন।",
+      "assignedTo": "{name}-কে দেওয়া হয়েছে"
+    }
+  },
+  "noChannels": {
+    "title": "শুরু করতে একটি চ্যানেল যুক্ত করুন",
+    "description": "আপনার Facebook Page, Instagram বা WhatsApp নম্বর যুক্ত করলে কাস্টমারের সব মেসেজ এখানে চলে আসবে।",
+    "cta": "চ্যানেল যুক্ত করুন"
+  },
+  "noSelection": {
+    "title": "একটি কথোপকথন বেছে নিন",
+    "description": "{open}টি খোলা কথোপকথন · {waiting}টিতে মানুষ দরকার।",
+    "descriptionShort": "পড়তে ও উত্তর দিতে তালিকা থেকে একটি কথোপকথন বেছে নিন।",
+    "navigate": "উপর-নিচ",
+    "search": "খুঁজুন"
+  },
+  "thread": {
+    "back": "কথোপকথনের তালিকায় ফিরুন",
+    "showDetails": "কাস্টমারের তথ্য দেখুন",
+    "hideDetails": "কাস্টমারের তথ্য লুকান",
+    "messagesLabel": "মেসেজ",
+    "senderAi": "AI সহকারী",
+    "senderAgent": "টিম সদস্য",
+    "failed": "পাঠানো যায়নি",
+    "failedWithReason": "পাঠানো যায়নি: {reason}",
+    "retry": "আবার চেষ্টা",
+    "retryFailed": "মেসেজটি আবার পাঠানো গেল না",
+    "unknownDelivery": "পৌঁছেছে কি না নিশ্চিত নয়। আবার পাঠানোর আগে Messenger-এ দেখে নিন।",
+    "empty": {
+      "title": "এখনো কোনো মেসেজ নেই",
+      "description": "এই কাস্টমারের মেসেজ এখানে দেখা যাবে।"
+    },
+    "loadOlder": "আগের মেসেজ দেখুন",
+    "startOfConversation": "কথোপকথন শুরু {date}",
+    "aiTyping": "AI লিখছে",
+    "agentTyping": "{name} লিখছেন",
+    "newMessages": "নতুন মেসেজ",
+    "imagePreview": "ছবি",
+    "today": "আজ",
+    "yesterday": "গতকাল",
+    "events": {
+      "generic": "{event}",
+      "takeover": "{name} AI-এর কাছ থেকে দায়িত্ব নিয়েছেন",
+      "giveback": "{name} কথোপকথনটি AI-কে ফিরিয়ে দিয়েছেন",
+      "assigned": "{by} কথোপকথনটি {name}-কে দিয়েছেন",
+      "unassigned": "{by} অ্যাসাইন সরিয়ে দিয়েছেন",
+      "status_changed": "{by} {status, select, open {কথোপকথনটি আবার খুলেছেন} closed {কথোপকথনটি সমাধান করেছেন} pending {অপেক্ষমাণ করেছেন} other {অবস্থা বদলেছেন}}",
+      "ai_handoff": "AI মানুষের কাছে হস্তান্তর করেছে: {reason}",
+      "handoff": "AI কথোপকথনটি মানুষের কাছে হস্তান্তর করেছে",
+      "ai_paused_echo": "Page ইনবক্স থেকে কেউ উত্তর দেওয়ায় AI থেমে আছে"
+    },
+    "delivery": {
+      "pending": "পাঠানো হচ্ছে",
+      "queued": "সারিতে আছে",
+      "sent": "পাঠানো হয়েছে",
+      "delivered": "পৌঁছেছে",
+      "read": "দেখেছেন",
+      "failed": "ব্যর্থ",
+      "unknown": "নিশ্চিত নয়"
+    },
+    "aiWhy": {
+      "trigger": "কেন?",
+      "title": "AI কীভাবে উত্তর দিল",
+      "confidence": "আত্মবিশ্বাস",
+      "latency": "উত্তরের সময়",
+      "verifierPassed": "তথ্য যাচাই ঠিক আছে",
+      "verifierIssues": "তথ্য যাচাইয়ে সমস্যা পাওয়া গেছে",
+      "tools": "ব্যবহৃত টুল",
+      "sources": "উৎস"
+    },
+    "content": {
+      "inStock": "স্টকে আছে",
+      "outOfStock": "স্টক শেষ",
+      "orderConfirmed": "অর্ডার কনফার্ম হয়েছে",
+      "orderDraft": "অর্ডারের খসড়া",
+      "confirmed": "কনফার্মড",
+      "awaiting": "কাস্টমারের অপেক্ষায়",
+      "totalCod": "মোট (ক্যাশ অন ডেলিভারি)",
+      "viewOrder": "অর্ডার দেখুন",
+      "tapped": "“{title}” বাটনে চাপ দিয়েছেন",
+      "location": "লোকেশন শেয়ার করেছেন",
+      "template": "টেমপ্লেট · {name}",
+      "unsupported": "এই ধরনের মেসেজ দেখানো যায় না ({type})",
+      "image": "ছবি",
+      "file": "ফাইল",
+      "mediaProcessing": "মিডিয়া প্রস্তুত হচ্ছে…",
+      "play": "ভয়েস মেসেজ চালান",
+      "pause": "ভয়েস মেসেজ থামান",
+      "transcript": "লিখিত রূপ",
+      "noTranscript": "লিখিত রূপ পাওয়া যায়নি"
+    },
+    "banner": {
+      "aiHandling": "AI এই কথোপকথন সামলাচ্ছে।",
+      "aiHandlingHint": "যেকোনো সময় দায়িত্ব নিতে পারেন; আপনি উত্তর দিলে AI থেমে যাবে।",
+      "needsHuman": "মানুষ দরকার:",
+      "humanBadge": "টিম",
+      "humanHandling": "টিমের একজন এই কথোপকথন সামলাচ্ছেন। AI থেমে আছে।",
+      "pausedEcho": "Facebook Page ইনবক্স থেকে কেউ উত্তর দেওয়ায় AI থেমে আছে।",
+      "aiOffChannel": "এই চ্যানেলে AI উত্তর বন্ধ আছে।",
+      "aiOffWorkspace": "এই ওয়ার্কস্পেসে AI উত্তর বন্ধ আছে।"
+    },
+    "failureCodes": {
+      "AI_PAUSED": "পাঠানোর আগে AI থামানো হয়েছে",
+      "send_interrupted": "পাঠানো মাঝপথে থেমে গেছে",
+      "RATE_LIMITED": "Meta এখন মেসেজ সীমিত করছে",
+      "CHANNEL_WINDOW_CLOSED": "২৪ ঘণ্টার রিপ্লাই উইন্ডো বন্ধ হয়ে গেছে",
+      "CHANNEL_NEEDS_REAUTH": "চ্যানেলটি আবার সংযোগ করতে হবে",
+      "CHANNEL_API_ERROR": "Meta মেসেজটি গ্রহণ করেনি"
+    }
+  },
+  "composer": {
+    "reply": "উত্তর",
+    "note": "ইন্টারনাল নোট",
+    "replyLabel": "কাস্টমারকে উত্তর দিন",
+    "placeholder": "{channel}-এ উত্তর লিখুন…",
+    "notePlaceholder": "শুধু আপনার টিম দেখবে এমন নোট লিখুন…",
+    "noteHint": "নোট শুধু টিম দেখতে পায়",
+    "noWindow": "কাস্টমার এখনো মেসেজ দেননি",
+    "send": "পাঠান",
+    "addNote": "নোট যোগ করুন",
+    "toSend": "পাঠাতে",
+    "newLine": "নতুন লাইন",
+    "takesOver": "পাঠালে AI থেমে যাবে",
+    "takesOverHint": "আপনি উত্তর দিলে, ফিরিয়ে না দেওয়া পর্যন্ত AI এই কথোপকথনে আর উত্তর দেবে না।",
+    "attach": "ফাইল যুক্ত করুন",
+    "attachImage": "ছবি পাঠান",
+    "removeFile": "{name} সরান",
+    "uploadFailed": "{name} আপলোড করা যায়নি",
+    "fileTooLarge": "{name} ২৫ MB-এর বেশি বড়",
+    "tooManyFiles": "সর্বোচ্চ {max}টি ফাইল যুক্ত করা যায়",
+    "sendFailed": "মেসেজ পাঠানো যায়নি",
+    "noteFailed": "নোট সেভ করা যায়নি",
+    "invalid": "মেসেজ লিখুন বা ফাইল যুক্ত করুন",
+    "windowClosed": {
+      "title": "২৪ ঘণ্টার উত্তর দেওয়ার সময় শেষ",
+      "messenger": "Meta-র নিয়মে কাস্টমারের শেষ মেসেজের ২৪ ঘণ্টার মধ্যে উত্তর দিতে হয়। কাস্টমার আবার মেসেজ দিলেই উত্তর দিতে পারবেন।",
+      "whatsapp": "WhatsApp-এ কাস্টমারের শেষ মেসেজের ২৪ ঘণ্টার মধ্যে সাধারণ উত্তর দেওয়া যায়। কাস্টমার আবার মেসেজ দিলেই উত্তর দিতে পারবেন।",
+      "addNote": "নোট লিখুন",
+      "neverTitle": "কাস্টমার এখনো আপনাকে মেসেজ দেননি",
+      "neverDescription": "Meta-র নিয়মে কাস্টমার আগে মেসেজ দিলে তবেই ব্যবসা মেসেজ পাঠাতে পারে। তাঁর কমেন্টের উত্তর দিন অথবা মেসেজের অপেক্ষা করুন।"
+    },
+    "quickReplies": {
+      "label": "কুইক রিপ্লাই বাটন",
+      "title": "কুইক রিপ্লাই বাটন",
+      "description": "কাস্টমার টাইপ না করে বাটনে চাপ দেবেন। সর্বোচ্চ {max}টি বাটন, প্রতিটি ২০ অক্ষর।",
+      "placeholder": "যেমন: অর্ডার করতে চাই",
+      "add": "যোগ করুন",
+      "remove": "{title} সরান",
+      "count": "{max}টির মধ্যে {count}টি বাটন"
+    }
+  },
+  "actions": {
+    "takeover": "দায়িত্ব নিন",
+    "takenOver": "এখন আপনি কথোপকথনটি সামলাচ্ছেন। AI থেমে আছে।",
+    "takeoverFailed": "দায়িত্ব নেওয়া গেল না",
+    "giveback": "AI-কে দিন",
+    "givenBack": "AI আবার কথোপকথনটি সামলাচ্ছে",
+    "givebackFailed": "AI-কে ফিরিয়ে দেওয়া গেল না",
+    "givebackTitle": "কথোপকথনটি AI-কে ফিরিয়ে দেবেন?",
+    "givebackDescription": "কাস্টমারের নতুন মেসেজে AI আবার উত্তর দেবে। যেকোনো সময় আবার দায়িত্ব নিতে পারবেন।",
+    "replyNow": "শেষ মেসেজের উত্তর এখনই দিক",
+    "replyNowHint": "কাস্টমারের সর্বশেষ মেসেজের উত্তর AI সঙ্গে সঙ্গে দেবে।",
+    "givebackConfirm": "AI-কে ফিরিয়ে দিন",
+    "assignTo": "কাকে দেবেন",
+    "assignToMe": "আমাকে দিন",
+    "me": "আমি",
+    "unassigned": "অ্যাসাইন হয়নি",
+    "unassign": "অ্যাসাইন সরান",
+    "membersFailed": "টিমের তালিকা আনা যায়নি",
+    "assignFailed": "অ্যাসাইন করা গেল না",
+    "resolve": "সমাধান",
+    "reopen": "আবার খুলুন",
+    "statusMenu": "অবস্থার আরও অপশন",
+    "setStatus": "অবস্থা বদলান",
+    "status": {
+      "open": "খোলা",
+      "pending": "অপেক্ষমাণ",
+      "closed": "সমাধান হয়েছে"
+    },
+    "statusFailed": "অবস্থা বদলানো গেল না",
+    "tagsFailed": "ট্যাগ আপডেট করা গেল না",
+    "tags": {
+      "label": "ট্যাগ",
+      "search": "ট্যাগ খুঁজুন বা নতুন বানান",
+      "empty": "এখনো কোনো ট্যাগ নেই। নাম লিখে নতুন ট্যাগ বানান।",
+      "loadFailed": "ট্যাগ আনা যায়নি",
+      "create": "“{name}” ট্যাগ বানান",
+      "createFailed": "ট্যাগ বানানো গেল না"
+    }
+  },
+  "panel": {
+    "title": "কাস্টমারের তথ্য",
+    "orders": "অর্ডার",
+    "totalSpent": "মোট কেনাকাটা",
+    "openProfile": "পুরো প্রোফাইল দেখুন",
+    "handoff": {
+      "title": "AI হস্তান্তর",
+      "summary": "AI সারাংশ"
+    },
+    "details": "যোগাযোগ",
+    "phone": "ফোন",
+    "email": "ইমেইল",
+    "address": "ঠিকানা",
+    "username": "ইউজারনেম",
+    "firstSeen": "প্রথম যোগাযোগ",
+    "firstSeenValue": "{date} থেকে কাস্টমার",
+    "notProvided": "{field} দেওয়া নেই",
+    "copy": "কপি",
+    "copied": "কপি হয়েছে",
+    "conversation": "কথোপকথন",
+    "assignee": "দায়িত্বে",
+    "tags": "ট্যাগ",
+    "addTag": "যোগ",
+    "removeTag": "{name} ট্যাগ সরান",
+    "noTags": "কোনো ট্যাগ নেই",
+    "recentOrders": "সাম্প্রতিক অর্ডার",
+    "viewAll": "সব দেখুন",
+    "noOrders": "এখনো কোনো অর্ডার নেই",
+    "ordersFailed": "অর্ডার আনা যায়নি",
+    "retry": "আবার চেষ্টা",
+    "notes": {
+      "title": "নোট",
+      "add": "যোগ",
+      "placeholder": "এই নোট শুধু আপনার টিম দেখবে…",
+      "save": "নোট সেভ করুন",
+      "cancel": "বাতিল",
+      "empty": "এখনো কোনো নোট নেই",
+      "loadFailed": "নোট আনা যায়নি",
+      "retry": "আবার চেষ্টা",
+      "addFailed": "নোট সেভ করা যায়নি",
+      "delete": "নোট মুছুন",
+      "deleteFailed": "নোট মোছা যায়নি",
+      "unknownAuthor": "সাবেক টিম সদস্য"
+    }
+  },
+  "orderStatus": {
+    "draft": "খসড়া",
+    "confirmed": "কনফার্মড",
+    "packed": "প্যাক হয়েছে",
+    "shipped": "পাঠানো হয়েছে",
+    "delivered": "ডেলিভারি হয়েছে",
+    "cancelled": "বাতিল",
+    "returned": "ফেরত এসেছে"
+  },
+  "customers": {
+    "searchPlaceholder": "নাম বা ফোন নম্বর খুঁজুন",
+    "channelLabel": "চ্যানেল",
+    "allChannels": "সব",
+    "ordersLabel": "অর্ডার",
+    "orders": {
+      "any": "সবাই",
+      "with": "অর্ডার করেছেন",
+      "without": "অর্ডার নেই"
+    },
+    "columns": {
+      "customer": "কাস্টমার",
+      "channels": "চ্যানেল",
+      "district": "জেলা",
+      "orders": "অর্ডার",
+      "spent": "মোট কেনাকাটা",
+      "lastSeen": "শেষ যোগাযোগ"
+    },
+    "noPhone": "ফোন নেই",
+    "ordersCount": "{count}টি অর্ডার",
+    "showing": "{count} জন কাস্টমার দেখানো হচ্ছে",
+    "loadMore": "আরও দেখুন",
+    "noResults": {
+      "title": "কোনো কাস্টমার মেলেনি",
+      "description": "অন্য নাম, ফোন নম্বর বা ফিল্টার দিয়ে দেখুন।"
+    },
+    "empty": {
+      "title": "এখনো কোনো কাস্টমার নেই",
+      "description": "যুক্ত চ্যানেলে যে কেউ মেসেজ বা কমেন্ট করলে তিনি স্বয়ংক্রিয়ভাবে এখানে সেভ হয়ে যাবেন।"
+    },
+    "drawer": {
+      "title": "কাস্টমার প্রোফাইল",
+      "edit": "এডিট",
+      "stats": {
+        "orders": "অর্ডার",
+        "spent": "মোট কেনাকাটা",
+        "lastSeen": "শেষ যোগাযোগ"
+      },
+      "profile": "প্রোফাইল",
+      "fields": {
+        "name": "নাম",
+        "phone": "ফোন",
+        "email": "ইমেইল",
+        "address": "ঠিকানা",
+        "district": "জেলা",
+        "notes": "নোট",
+        "since": "কাস্টমার হয়েছেন"
+      },
+      "notProvided": "দেওয়া নেই",
+      "phoneHint": "বাংলাদেশি মোবাইল নম্বর, যেমন 01712345678",
+      "districtPlaceholder": "জেলা বেছে নিন",
+      "districtNone": "ঠিক করা নেই",
+      "identities": "চ্যানেল অ্যাকাউন্ট",
+      "noIdentities": "কোনো চ্যানেল অ্যাকাউন্ট যুক্ত নেই",
+      "conversations": "কথোপকথন",
+      "noConversations": "এখনো কোনো কথোপকথন নেই",
+      "conversationStatus": {
+        "open": "খোলা",
+        "pending": "অপেক্ষমাণ",
+        "closed": "সমাধান হয়েছে"
+      },
+      "orders": "সাম্প্রতিক অর্ডার",
+      "noOrders": "এখনো কোনো অর্ডার নেই",
+      "save": "সেভ করুন",
+      "cancel": "বাতিল",
+      "saved": "কাস্টমারের তথ্য আপডেট হয়েছে",
+      "saveFailed": "কাস্টমারের তথ্য সেভ করা যায়নি",
+      "errors": {
+        "name": "নাম লিখুন (সর্বোচ্চ ১২০ অক্ষর)",
+        "phone": "সঠিক বাংলাদেশি মোবাইল নম্বর দিন (01XXXXXXXXX)",
+        "email": "সঠিক ইমেইল ঠিকানা দিন",
+        "address": "ঠিকানা সর্বোচ্চ ৫০০ অক্ষর হতে পারে",
+        "district": "তালিকা থেকে জেলা বেছে নিন",
+        "notes": "নোট সর্বোচ্চ ২,০০০ অক্ষর হতে পারে",
+        "_": "চিহ্নিত ঘরগুলো ঠিক করুন"
+      }
+    }
+  }
+}

@@ -2,3 +2,15 @@
 node_modules/
 .env
 .env.*
+!.env.example
+
+# build output
+dist/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+
+# test / logs
+coverage/
+*.log
