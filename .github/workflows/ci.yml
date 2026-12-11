@@ -1,162 +1,279 @@
 name: CI
 
+# Pull requests run everything here. Pushes to main run this workflow through deploy.yml (workflow_call), so main
+# is checked exactly once before it ships.
 on:
   pull_request:
-  push:
-    branches-ignore: [main] # main is verified by deploy.yml, which calls this workflow before building images
+  workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  TURBO_TELEMETRY_DISABLED: "1"
-  NEXT_TELEMETRY_DISABLED: "1"
-  FORCE_COLOR: "1"
+  PHP_VERSION: "8.5"
+  PHP_EXTENSIONS: pdo_pgsql, pgsql, intl, gd, zip, pcntl, bcmath, redis, exif, sockets
+  NODE_VERSION: "24"
+  PNPM_VERSION: "11.21.0"
 
 jobs:
-  verify:
-    name: Lint, typecheck, test, build
+  php-quality:
+    name: PHP lint + static analysis
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          tools: composer:v2
+          coverage: none
+
+      - name: Composer cache dir
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Pint
+        run: vendor/bin/pint --parallel --test
+
+      - uses: actions/cache@v4
+        with:
+          path: storage/framework/cache/phpstan
+          key: phpstan-${{ runner.os }}-${{ github.sha }}
+          restore-keys: phpstan-${{ runner.os }}-
+
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G --error-format=github
+
+  frontend:
+    name: Frontend (types, lint, build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The Vite build runs `php artisan wayfinder:generate` and reads lang/*.php, so PHP is needed here too.
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          tools: composer:v2
+          coverage: none
+
+      - name: Composer cache dir
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+
+      - name: Install PHP dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install pnpm
+        run: |
+          npm install -g --no-fund --no-audit "pnpm@${PNPM_VERSION}"
+          echo "store=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+        id: pnpm
+
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm.outputs.store }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Build first: it generates the Wayfinder route/action modules that types:check and lint import.
+      - name: Build (client + SSR)
+        run: pnpm run build:ssr
+
+      - name: Type check
+        run: pnpm run types:check
+
+      - name: Lint + format check
+        run: pnpm run check
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vite-build
+          path: public/build
+          retention-days: 1
+          if-no-files-found: error
+
+  tests:
+    name: Pest (Postgres + pgvector, Valkey)
+    needs: frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     services:
       postgres:
         image: pgvector/pgvector:pg17
         env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: ecom
+          POSTGRES_USER: ecom
+          POSTGRES_PASSWORD: ecom
+          POSTGRES_DB: ecom_test
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U postgres -d ecom"
+          --health-cmd "pg_isready -U ecom -d ecom_test"
           --health-interval 5s --health-timeout 5s --health-retries 20
-      redis:
+      valkey:
         image: valkey/valkey:8-alpine
         ports: ["6379:6379"]
         options: >-
           --health-cmd "valkey-cli ping"
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
-      NODE_ENV: test
-      LOG_LEVEL: warn
-      DATABASE_URL: postgres://ecom_app:ecom_app_password@localhost:5432/ecom
-      DATABASE_MIGRATION_URL: postgres://postgres:postgres@localhost:5432/ecom
-      DB_APP_ROLE: ecom_app
-      REDIS_URL: redis://localhost:6379
-      REDIS_PREFIX: ci
-      # Test-only values (not secrets): a fixed 32-byte key and auth secret.
-      APP_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
-      BETTER_AUTH_SECRET: ci-better-auth-secret-0123456789abcdef
-      CENTRIFUGO_TOKEN_HMAC_SECRET: ci-centrifugo-hmac-secret
-      SEED_SUPERADMIN_PASSWORD: CiAdmin!2027
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_DATABASE: ecom_test
+      DB_USERNAME: ecom
+      DB_PASSWORD: ecom
+      REDIS_CLIENT: predis
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ""
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
-
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version-file: .nvmrc
-          cache: pnpm
+          persist-credentials: false
 
-      - name: Restore Turborepo cache
-        uses: actions/cache@v4
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
-          path: .turbo/cache
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-${{ runner.os }}-
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          tools: composer:v2
+          coverage: none
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Composer cache dir
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
 
-      - name: Lint
-        run: pnpm lint
+      - uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
 
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Create runtime database role (RLS-bound, like production)
+      - name: Install PHP dependencies
         run: |
-          docker exec -i -e APP_DB_USER=ecom_app -e APP_DB_PASSWORD=ecom_app_password \
-            "${{ job.services.postgres.id }}" sh -s < packages/db/sql/create-app-role.sh
+          composer install --no-interaction --prefer-dist --no-progress
+          cp .env.example .env
+          php artisan key:generate --ansi
 
-      - name: Migrate
-        run: pnpm db:migrate
+      # Pages render the Blade root view, which needs the Vite manifest.
+      - uses: actions/download-artifact@v4
+        with:
+          name: vite-build
+          path: public/build
 
-      - name: Test
-        run: pnpm test
+      - name: Migrate (smoke test of the migrations on a clean database)
+        run: php artisan migrate --force --no-interaction
 
-      - name: Build
-        run: pnpm build
+      - name: Pest
+        run: php artisan test --compact
 
   infra:
-    name: Docker, compose and scripts
+    name: Infra lint (actionlint, shellcheck, compose)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: ShellCheck
-        run: shellcheck scripts/*.sh packages/db/sql/create-app-role.sh
+      - name: actionlint
+        run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:latest -color
 
-      - name: Hadolint
+      - name: shellcheck
         run: |
-          for f in docker/*.Dockerfile; do
-            echo "::group::$f"
-            docker run --rm -i hadolint/hadolint:latest hadolint --ignore DL3018 --ignore DL3016 --ignore DL3059 - < "$f"
-            echo "::endgroup::"
-          done
+          docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable -x \
+            scripts/*.sh docker/*.sh docker/backup/*.sh deploy/postgres/initdb/*.sh
 
-      - name: Validate compose files
+      - name: Validate production compose file
         run: |
-          docker compose -f docker-compose.yml config -q
-          tmp="$(mktemp -d)"
-          cp -r deploy/. "$tmp/"
-          sed -e 's/__generate_hex_32__/0123456789abcdef0123456789abcdef/' \
-              -e 's#__generate_base64_32__#MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=#' \
-              -e 's/__set_a_strong_password__/Ci-Placeholder-1/' deploy/env.prod.example > "$tmp/.env"
-          printf 'IMAGE_PREFIX=ghcr.io/example/ecom-ai-chat\nIMAGE_TAG=ci\n' > "$tmp/.release.env"
-          docker compose -f "$tmp/docker-compose.prod.yml" --project-directory "$tmp" \
-            --env-file "$tmp/.env" --env-file "$tmp/.release.env" config -q
+          # Same layout as the release bundle that deploy.yml uploads.
+          mkdir -p deploy/backup && cp docker/backup/* deploy/backup/
+          cd deploy
+          cp env.prod.example .env
+          printf 'IMAGE=ghcr.io/example/app\nIMAGE_TAG=ci\n' > .release.env
+          docker compose -f docker-compose.prod.yml --env-file .env --env-file .release.env config --quiet
 
-      - name: Validate Caddyfile
-        run: |
-          docker run --rm -e DOMAIN=app.example.com -e ACME_EMAIL=ops@example.com \
-            -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine \
-            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-
-      - name: Validate Centrifugo config
-        run: |
-          docker run --rm -e CENTRIFUGO_CLIENT_TOKEN_HMAC_SECRET_KEY=ci-hmac-secret-0123 -e CENTRIFUGO_HTTP_API_KEY=ci \
-            -v "$PWD/deploy/centrifugo/config.json:/centrifugo/config.json:ro" centrifugo/centrifugo:v6 \
-            centrifugo checkconfig --config /centrifugo/config.json
-
-  # Pull requests only: prove every image still builds (no push). main builds + pushes in deploy.yml.
   docker:
-    name: Docker build (${{ matrix.svc }})
-    if: github.event_name == 'pull_request'
+    name: Docker build (no push)
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { svc: web, dockerfile: docker/web.Dockerfile, app: web }
-          - { svc: api, dockerfile: docker/backend.Dockerfile, app: api }
-          - { svc: ingest, dockerfile: docker/backend.Dockerfile, app: ingest }
-          - { svc: worker, dockerfile: docker/backend.Dockerfile, app: worker }
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+
+      - name: Build app image
+        uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.dockerfile }}
-          build-args: |
-            APP=${{ matrix.app }}
+          file: docker/Dockerfile
+          target: app
           push: false
-          cache-from: type=gha,scope=${{ matrix.svc }}
+          load: true
+          tags: ecom-ai-chat:ci
+          build-args: APP_VERSION=${{ github.sha }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app
+
+      - name: Build SSR image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: ssr
+          push: false
+          tags: ecom-ai-chat-ssr:ci
+          cache-from: type=gha,scope=app
+
+      - name: Build backup image
+        uses: docker/build-push-action@v6
+        with:
+          context: docker/backup
+          push: false
+          tags: ecom-backup:ci
+
+      - name: Image smoke test (boots, PHP extensions present)
+        run: |
+          docker run --rm --entrypoint php ecom-ai-chat:ci -m | tee /tmp/mods
+          for m in pdo_pgsql intl gd zip pcntl bcmath redis "Zend OPcache"; do grep -qx "$m" /tmp/mods || { echo "::error::missing $m"; exit 1; }; done
+          docker run --rm -e APP_KEY="base64:$(openssl rand -base64 32)" ecom-ai-chat:ci artisan about --only=environment

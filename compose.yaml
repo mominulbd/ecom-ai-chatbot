@@ -1,0 +1,60 @@
+# Local development infrastructure for Ecom AI Chat (Laravel).
+#
+#   docker compose up -d     # Postgres (pgvector), Valkey, Mailpit, MinIO
+#   composer dev             # Laravel server, queue (Horizon), Reverb, Vite
+#
+# All ports bind to 127.0.0.1 only.
+name: ecom-laravel
+
+services:
+    postgres:
+        image: pgvector/pgvector:pg17
+        restart: unless-stopped
+        environment:
+            POSTGRES_USER: ecom
+            POSTGRES_PASSWORD: ecom
+            POSTGRES_DB: ecom
+            TZ: UTC
+        ports:
+            - '127.0.0.1:${FORWARD_DB_PORT:-5433}:5432'
+        volumes:
+            - pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -U ecom -d ecom']
+            interval: 5s
+            timeout: 5s
+            retries: 20
+
+    redis:
+        image: valkey/valkey:8-alpine
+        restart: unless-stopped
+        command: ['valkey-server', '--appendonly', 'yes']
+        ports:
+            - '127.0.0.1:${FORWARD_REDIS_PORT:-6390}:6379'
+        volumes:
+            - redisdata:/data
+
+    mailpit:
+        image: axllent/mailpit:latest
+        restart: unless-stopped
+        ports:
+            - '127.0.0.1:1035:1025'
+            - '127.0.0.1:8035:8025'
+
+    minio:
+        image: cgr.dev/chainguard/minio:latest
+        restart: unless-stopped
+        command: server /data --console-address ":9001"
+        environment:
+            MINIO_ROOT_USER: ecom
+            MINIO_ROOT_PASSWORD: ecom-secret
+        ports:
+            - '127.0.0.1:9010:9000'
+            - '127.0.0.1:9011:9001'
+        volumes:
+            - miniodata:/data
+
+volumes:
+    pgdata:
+    redisdata:
+    miniodata:

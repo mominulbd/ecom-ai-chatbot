@@ -1,346 +1,296 @@
-# Deploying Ecom AI Chat (single VPS, Docker Compose, GitHub Actions)
+# Deploying Ecom AI Chat (one VPS, Docker Compose, GitHub Actions)
 
-The whole L1 stack runs on one Linux VPS with Docker Compose. GitHub Actions builds the images, pushes them to the
-GitHub Container Registry (GHCR) and deploys them over SSH. Caddy sits in front and gets HTTPS certificates on its own.
+The whole stack runs on one Linux VPS with Docker Compose. GitHub Actions tests every change, builds the images,
+pushes them to the GitHub Container Registry (GHCR) and deploys them over SSH. Caddy sits in front and gets the HTTPS
+certificate by itself.
 
 ```
-                       ┌──────────────────────────── VPS (/opt/ecom-ai-chat) ────────────────────────────┐
- browser / Meta ──443──▶ caddy ─┬─ /api/v1/*, /api/auth/* ─▶ api :4000 ──┐                                │
-                        (TLS)   ├─ /webhooks/*            ─▶ ingest :4100 ┼─▶ postgres :5432 (pgvector)    │
-                                ├─ /connection/*          ─▶ centrifugo :8000 (websocket)                 │
-                                └─ everything else        ─▶ web :3000    └─▶ redis/valkey :6379 (AOF)     │
-                                                              worker-core ─┘   (data network: no internet) │
-                                                              worker-ai   ─┘                               │
-                       └──────────────────────────────────────────────────────────────────────────────────┘
-                       R2 (media, off-site backups), Meta Graph API and the LLM providers are reached over the internet.
+                    ┌──────────────────────── VPS  /opt/ecom-ai-chat ─────────────────────────┐
+browser / Meta ─443─▶ caddy ─┬─ /app/*, /apps/*  ─▶ reverb :8085  (websockets, Pusher protocol)  │
+  (TLS, HTTP/3)              └─ everything else  ─▶ app :8080     (FrankenPHP: Laravel web,       │
+                                                     │             /api/v1, /webhooks/meta, /horizon)
+                                                     └─127.0.0.1:13714─▶ ssr :13714 (Inertia SSR)  │
+                             horizon  (queues: webhooks · ai · outbound · media · default)          │
+                             scheduler (php artisan schedule:work)                                  │
+                             postgres 17 + pgvector · valkey  ◀── internal network, no internet     │
+                             backup   (nightly pg_dump → ./backups + Cloudflare R2)                 │
+                    └───────────────────────────────────────────────────────────────────────────┘
 ```
 
-| Service | Image | Purpose |
+| Service | Image | What it does |
 |---|---|---|
-| `caddy` | `caddy:2-alpine` | TLS (Let's Encrypt), HTTP/3, routing. The only service that publishes ports (80, 443). |
-| `web` | `ghcr.io/<owner>/<repo>-web` | Next.js standalone server: marketing, merchant app, `/admin` console. Gets no DB/AI/Meta secrets. |
-| `api` | `…-api` | NestJS `/api/v1` and Better Auth `/api/auth`. |
-| `ingest` | `…-ingest` | Meta webhooks (`/webhooks/meta`): verify the signature, store, enqueue, answer within 200 ms. |
-| `worker-core` | `…-worker` | `WORKER_ROLES=inbound,outbound,media,playbooks,knowledge,usage,outbox,scheduler` |
-| `worker-ai` | `…-worker` | `WORKER_ROLES=ai`. LLM replies run here, so a slow model can't hold up inbound or outbound work. |
-| `migrate` | `…-api` | One-shot. Applies `packages/db` migrations and re-grants DML to the runtime role. App services wait for it to exit 0. |
-| `centrifugo` | `centrifugo/centrifugo:v6` | Realtime. Only `/connection/*` is public; the server API stays on the internal network. |
-| `postgres` | `pgvector/pgvector:pg17` | Tuned config, data checksums, `pg_stat_statements`, named volume. |
-| `redis` | `valkey/valkey:8-alpine` | BullMQ and cache. Password, AOF + RDB, `noeviction`. |
+| `caddy` | `caddy:2-alpine` | TLS (Let's Encrypt), HTTP/3, routing. **The only container with public ports** (80, 443). |
+| `app` | `ghcr.io/<owner>/<repo>:<sha>` | FrankenPHP (Caddy + PHP 8.5 in one process) serving Laravel on :8080. |
+| `horizon` | same image | Queue workers (`php artisan horizon`). Supervisors are in `config/horizon.php`. |
+| `reverb` | same image | Websocket server (`php artisan reverb:start`). |
+| `scheduler` | same image | `php artisan schedule:work` (channel health, rollups, token refresh). |
+| `ssr` | `ghcr.io/<owner>/<repo>-ssr:<sha>` | Inertia server-side rendering (node). If it is down, pages still work (client rendering). |
+| `migrate` | same image | One-off `php artisan migrate --force`, run by the deploy before the new code goes live. |
+| `postgres` | `pgvector/pgvector:pg17` | Database (pgvector, pg_trgm, pg_stat_statements). |
+| `valkey` | `valkey/valkey:8-alpine` | Queues, cache, Horizon metrics. Password, AOF on, never evicts. |
+| `backup` | built on the server from `docker/backup` | Nightly `pg_dump` with local + R2 retention. |
 
-Files:
+Files in the repo:
 
 | Path | What |
 |---|---|
-| `docker/backend.Dockerfile` | Builds api, ingest and worker (`--build-arg APP=…`): turbo prune → pnpm install → turbo build → prod-only deps → `node:24-alpine`, non-root (uid 10001), tini, healthcheck. |
-| `docker/web.Dockerfile` | Next.js `output: "standalone"`. `NEXT_PUBLIC_*` values are build args. |
-| `docker/healthcheck.mjs` | Container healthcheck for every Node image. It needs no curl. |
-| `docker-compose.yml` | Local development infrastructure (see [Local development](#local-development)). |
+| `docker/Dockerfile` | Multi-stage build: composer (no dev) → pnpm `build:ssr` → PHP 8.5 runtime (non-root uid 10001, opcache, healthcheck) and the `ssr` image. |
+| `docker/entrypoint.sh`, `docker/healthcheck.sh` | Roles (`web`, `horizon`, `reverb`, `scheduler`, `migrate`, `artisan …`) and their health checks. |
+| `docker/frankenphp/Caddyfile`, `docker/php/*.ini` | In-container web server and PHP settings. |
+| `docker/backup/` | Backup image (`pg-backup run / list / fetch / restore`). |
 | `deploy/docker-compose.prod.yml` | The production stack. |
-| `deploy/Caddyfile`, `deploy/centrifugo/config.json` | Proxy and realtime config. |
+| `deploy/Caddyfile` | Edge proxy. |
 | `deploy/env.prod.example` | Template for the `PROD_ENV_FILE` secret. |
-| `scripts/vps-bootstrap.sh` | One-time server setup (Ubuntu 24.04). |
-| `scripts/deploy.sh` | Release manager on the server: deploy, rollback, status, migrate, seed, logs. |
-| `scripts/backup-postgres.sh` | Daily `pg_dump` with rotation and an optional upload to R2. Also restores. |
-| `.github/workflows/ci.yml` | Lint, typecheck, migrate and test against Postgres + Valkey, build; infra checks; image builds on PRs. |
-| `.github/workflows/deploy.yml` | CI, then build and push images, then deploy over SSH with automatic rollback. |
+| `scripts/server-bootstrap.sh` | One-time server setup (Ubuntu 24.04). |
+| `scripts/deploy.sh` | Release manager on the server: deploy, rollback, status, migrate, artisan, logs. |
+| `scripts/backup.sh`, `scripts/restore.sh` | Backups now / list / fetch, and a full restore. |
+| `.github/workflows/ci.yml` | Pull requests: Pint, PHPStan, Pest on Postgres + Valkey, types, lint, build, infra lint, Docker build. |
+| `.github/workflows/deploy.yml` | Push to `main`: CI → build + push images → deploy over SSH with automatic rollback. |
 
 ---
 
 ## 1. Pick a server
 
-- **Size:** 4 vCPU, 8 GB RAM and 80+ GB SSD is enough for the private beta. The default container limits in
-  `docker-compose.prod.yml` add up to about 7 GB.
-- **Region:** pick one close to Bangladesh for low latency, for example Singapore or Mumbai.
-- **OS:** Ubuntu 24.04 LTS, x86_64. For ARM servers, set the repository variable `IMAGE_PLATFORMS=linux/arm64`.
-- **Access:** you need root SSH access with a key.
+- **Size for ~50 merchants:** **4 vCPU, 8 GB RAM, 160 GB NVMe SSD.** The container memory limits in
+  `docker-compose.prod.yml` add up to about 8 GB, with a 4 GB swap file as a cushion. AI replies run at the LLM
+  providers, so CPU is mostly PHP and Postgres. Move to 8 vCPU / 16 GB when you pass ~100 active merchants or
+  Horizon shows queue wait times above a few seconds.
+  Good options: Hetzner CPX41 / CCX23 (Singapore), DigitalOcean or Vultr (Singapore or Bangalore/Mumbai).
+- **Region:** Singapore or Mumbai (low latency to Bangladesh).
+- **OS:** Ubuntu 24.04 LTS, x86_64. (For ARM set the repository variable `IMAGE_PLATFORMS=linux/arm64`.)
+- Turn on the provider's **snapshots/backups** too (a cheap second safety net).
 
 ## 2. Bootstrap the server (once)
 
-Create a dedicated SSH key pair for GitHub Actions on your laptop:
+On your laptop, create an SSH key just for GitHub Actions:
 
 ```bash
 ssh-keygen -t ed25519 -N "" -C "github-actions-deploy" -f ./ecom_deploy_key
 ```
 
-Copy `scripts/vps-bootstrap.sh` to the server and run it as root:
+Copy the bootstrap script to the server and run it as root:
 
 ```bash
-scp scripts/vps-bootstrap.sh root@<server-ip>:/root/
-ssh root@<server-ip> "DEPLOY_SSH_PUBKEY='$(cat ecom_deploy_key.pub)' bash /root/vps-bootstrap.sh"
+scp scripts/server-bootstrap.sh root@<server-ip>:/root/
+ssh root@<server-ip> "DEPLOY_SSH_PUBKEY='$(cat ecom_deploy_key.pub)' bash /root/server-bootstrap.sh"
 ```
 
-The script installs Docker Engine with the compose and buildx plugins, then creates the `deploy` user (in the docker
-group, key-only login). It hardens sshd (no password login), turns on ufw for 22, 80, 443/tcp and 443/udp, sets up
-fail2ban for sshd, unattended security upgrades, a 4 GB swap file, `vm.overcommit_memory=1`, THP off and UTC time. It
-also creates `/opt/ecom-ai-chat`. At the end it prints the values for the GitHub secrets, including the
-`VPS_KNOWN_HOSTS` line.
+It installs Docker (with compose), creates the `deploy` user (docker group, key login only), turns off password SSH
+logins, enables the ufw firewall (SSH, 80, 443), fail2ban for SSH, automatic security updates, a 4 GB swap file and
+kernel settings for Postgres/Valkey, and creates `/opt/ecom-ai-chat`. At the end it prints the values for the GitHub
+secrets, including the `VPS_KNOWN_HOSTS` line. It is safe to run again.
 
-Options (environment variables): `SSH_PORT` (default 22), `SWAP_SIZE` (default 4G), `DISABLE_ROOT_LOGIN=true`,
-`AUTO_REBOOT=true` and `AUTO_REBOOT_TIME=04:00`. If you change `SSH_PORT`, keep your current session open and test a
-new connection before you log out.
+Options (environment variables): `SSH_PORT` (22), `SWAP_SIZE` (4G), `DISABLE_ROOT_LOGIN=true`, `AUTO_REBOOT=true`.
 
-> Docker-published ports bypass ufw. That is why only `caddy` publishes ports. Postgres, Redis and Centrifugo are
-> never reachable from outside.
+> Docker-published ports bypass ufw. That is why only `caddy` publishes ports. Postgres, Valkey, Reverb and the app
+> are never reachable from outside.
 
 ## 3. DNS
 
-Create an `A` record (and `AAAA` if the server has IPv6) for your app domain, for example `app.ecomaichat.com`,
-pointing at the server IP. Caddy requests the certificate on the first HTTPS request after the stack starts. Port 80
-must be reachable for the ACME HTTP-01 challenge.
+Create an `A` record (plus `AAAA` if the server has IPv6) for the app domain, e.g. `app.ecomaichat.com` → server IP.
+Caddy gets the certificate on the first request once the stack runs; port 80 must be open for that.
 
-If you use Cloudflare, start with **DNS only** (grey cloud) until the first certificate is issued. After that you can
-turn the proxy on with SSL mode **Full (strict)**. WebSockets work through Cloudflare.
+With Cloudflare: start with **DNS only** (grey cloud) until the first certificate is issued, then you may turn the proxy
+on with SSL mode **Full (strict)**. Websockets work through Cloudflare.
 
-## 4. GitHub configuration
+Websockets use the **same domain** (`wss://app.ecomaichat.com/app/<key>`), so there is no extra DNS record.
+
+## 4. Cloudflare R2 (media + backups)
+
+In the Cloudflare dashboard → R2:
+
+1. Create bucket **`ecom-ai-chat-media`** (product images, logos, chat media). Connect a custom domain such as
+   `media.ecomaichat.com` (or enable the r2.dev URL) and put it in `AWS_URL`.
+2. Create bucket **`ecom-ai-chat-backups`**. Do **not** make it public. Add a lifecycle rule to delete objects older
+   than ~35 days (the backup job also prunes after `BACKUP_REMOTE_RETENTION_DAYS`, default 30).
+3. **Manage R2 API tokens** → create two tokens with *Object Read & Write*: one scoped to the media bucket
+   (`AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`) and one scoped to the backups bucket (`BACKUP_S3_*`).
+4. The endpoint for both is `https://<account_id>.r2.cloudflarestorage.com`.
+
+## 5. Mail
+
+Any SMTP provider works (`MAIL_*` in the env file). Recommended: **Zoho ZeptoMail** (cheap, transactional only,
+good deliverability; `smtp.zeptomail.com:587`, user `emailapikey`, password = the SMTP token) or **Amazon SES**
+(`email-smtp.<region>.amazonaws.com:587`). Verify the sending domain and add the provider's SPF, DKIM and a DMARC
+record in DNS before launch, or invitations and password resets will land in spam.
+
+## 6. GitHub configuration
 
 ### Environment `production` → secrets
 
-Go to **Settings → Environments → New environment → `production`**. Add required reviewers there if you want a
-manual approval gate before each deploy.
+**Settings → Environments → New environment → `production`**. Add yourself as a *required reviewer* if you want to
+approve every deploy.
 
 | Secret | Required | Value |
 |---|---|---|
 | `VPS_HOST` | yes | Server IP or hostname |
 | `VPS_USER` | yes | `deploy` |
-| `VPS_PORT` | no | SSH port (default `22`) |
+| `VPS_PORT` | no | SSH port (default 22) |
 | `VPS_SSH_KEY` | yes | Contents of the **private** key `ecom_deploy_key` |
-| `VPS_KNOWN_HOSTS` | yes | Host key line(s) printed by the bootstrap, or `ssh-keyscan -p 22 <server-ip>`. Verify the fingerprint against the provider console. |
-| `PROD_ENV_FILE` | yes | The full production `.env`. Start from `deploy/env.prod.example` (see below). |
-| `GHCR_PULL_USER` | no | GitHub username that owns `GHCR_PULL_TOKEN` |
-| `GHCR_PULL_TOKEN` | no | Classic PAT with only `read:packages`. Without it, the deploy logs in with the job's short-lived `GITHUB_TOKEN` and logs out afterwards. With it, the server stays logged in, so manual rollbacks can pull older images. |
+| `VPS_KNOWN_HOSTS` | yes | Host key line(s) printed by the bootstrap (or `ssh-keyscan <server-ip>`; compare the fingerprint with the provider console) |
+| `PROD_ENV_FILE` | yes | The whole production env file (see below) |
+| `GHCR_PULL_USER` / `GHCR_PULL_TOKEN` | no | A GitHub user + classic PAT with only `read:packages`. With it the server stays logged in to GHCR, so `deploy.sh rollback` can pull older images without GitHub. |
 
 ### Repository variables (Settings → Secrets and variables → Actions → Variables)
 
-These are build-time values. `NEXT_PUBLIC_*` values are compiled into the browser bundle, so they are public by
-design. Never put a secret in them.
-
 | Variable | Example | Used for |
 |---|---|---|
-| `APP_DOMAIN` | `app.ecomaichat.com` | Environment URL; default for `NEXT_PUBLIC_APP_URL` |
-| `NEXT_PUBLIC_APP_URL` | `https://app.ecomaichat.com` | Canonical URL in the web bundle |
-| `NEXT_PUBLIC_SUPPORT_EMAIL` | `support@ecomaichat.com` | Footer and error states |
-| `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED` | `true` | Shows or hides the Google sign-in button |
-| `NEXT_PUBLIC_META_APP_ID` | `123…` | Facebook Login for Business (channel connect) |
-| `NEXT_PUBLIC_META_FLB_CONFIG_ID` | `456…` | FLB configuration id |
-| `NEXT_PUBLIC_META_WA_ES_CONFIG_ID` | `789…` | WhatsApp Embedded Signup configuration id |
-| `IMAGE_PLATFORMS` | `linux/amd64` | Target architecture(s) |
+| `APP_DOMAIN` | `app.ecomaichat.com` | Link shown on the deployment |
+| `APP_NAME` | `Ecom AI Chat` | Name baked into the browser bundle |
+| `IMAGE_PLATFORMS` | `linux/amd64` | Target CPU architecture |
 | `VPS_APP_DIR` | `/opt/ecom-ai-chat` | Install directory on the server |
 
 ### Writing `PROD_ENV_FILE`
 
-1. Copy `deploy/env.prod.example` and replace every `__generate_*__` placeholder:
-   - passwords and secrets: `openssl rand -hex 32` (hex keeps database and Redis URLs valid)
-   - `APP_ENCRYPTION_KEY`: `openssl rand -base64 32` (must decode to exactly 32 bytes)
-2. Fill in R2, SMTP, Meta and AI provider keys.
-3. Do **not** set `DATABASE_URL`, `DATABASE_MIGRATION_URL`, `REDIS_URL`, `CENTRIFUGO_API_URL`, `NODE_ENV` or
-   `APP_VERSION`. The compose file derives them from `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `REDIS_PASSWORD`,
-   `DOMAIN` and the release tag. `APP_URL`, `API_PUBLIC_URL`, `INGEST_PUBLIC_URL` and `CENTRIFUGO_PUBLIC_URL` default to
-   `https://$DOMAIN`.
-4. Paste the whole file into the `PROD_ENV_FILE` secret. Each deploy writes it to `/opt/ecom-ai-chat/.env` with mode
-   600.
+1. Copy `deploy/env.prod.example` and replace every `__…__` placeholder:
+   - `APP_KEY`: `echo "base64:$(openssl rand -base64 32)"`
+   - passwords and Reverb secret: `openssl rand -hex 32`; `REVERB_APP_ID`: `openssl rand -hex 8`;
+     `REVERB_APP_KEY`: `openssl rand -hex 16`
+   - `META_WEBHOOK_VERIFY_TOKEN`: `openssl rand -hex 32`
+2. Fill in R2, mail, Meta, Google and the AI provider keys (at least one of `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`,
+   `GEMINI_API_KEY`, `XAI_API_KEY`).
+3. Don't set `DB_*`, `REDIS_HOST/PORT/PASSWORD`, `APP_ENV`, `BROADCAST_CONNECTION` or `REVERB_SERVER_*`: the compose
+   file derives them. `APP_URL`, `REVERB_HOST/PORT/SCHEME` default to `https://$DOMAIN` / `$DOMAIN:443`.
+4. Paste the whole file into the secret. Every deploy writes it to `/opt/ecom-ai-chat/.env` (mode 600). To change a
+   setting later, edit the secret and re-run the deploy (or edit `.env` on the server and run
+   `scripts/deploy.sh deploy --tag <live sha>`; the next CI deploy overwrites it with the secret again).
 
-#### Application variables worth checking
+> `POSTGRES_PASSWORD` is applied only when the database volume is **first** created. To rotate it later, run
+> `ALTER ROLE ecom PASSWORD '…'` inside Postgres first, then update the secret.
 
-| Variable | Notes |
-|---|---|
-| `OPENAI_API_KEY` (+ optional `ANTHROPIC_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`) | Without at least one key the AI cannot reply, embed or transcribe: live chats get the polite fallback text and are handed to a human (`handoff_reason = ai_unavailable`), Test Lab shows a system note naming the missing key, and comment suggestions return `503 AI_UNAVAILABLE`. |
-| `AI_MODEL_STANDARD` / `AI_MODEL_PRO` / `AI_MODEL_SMALL` / `AI_MODEL_FALLBACK` | One `provider:model` id or a comma-separated ordered list. `AI_MODEL_FALLBACK` is appended to every chain; providers without a key are skipped. |
-| `META_APP_ID`, `META_APP_SECRET`, `META_WEBHOOK_VERIFY_TOKEN`, `META_FLB_CONFIG_ID`, `META_WA_ES_CONFIG_ID`, `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | Meta app. The web container also receives `META_APP_ID`, `META_WA_ES_CONFIG_ID` and `META_GRAPH_VERSION` at runtime (Channels page). |
-| `EMAIL_TRANSPORT=smtp`, `SMTP_URL`, `EMAIL_FROM` | Invitations, password reset and email verification (nodemailer). With `log` emails only appear in the API logs. |
-| `S3_*`, `S3_PUBLIC_URL` | R2. `S3_PUBLIC_URL` must be a public base (custom domain or r2.dev) or product images and workspace logos will not display. |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional Google sign-in; set `NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=true` too. |
-| `WHATSAPP_SIGNUP_WEEKLY_CAP` | Meta's rolling 7-day Embedded Signup cap shown in the admin overview (default 10). |
+## 7. First deploy
 
-#### Meta app settings (developers.facebook.com)
-
-- Webhook callback URL: `https://$DOMAIN/webhooks/meta`, verify token = `META_WEBHOOK_VERIFY_TOKEN`
-  (subscribe Page `messages`, `messaging_postbacks`, `message_echoes`, `feed`; Instagram `messages`, `comments`;
-  WhatsApp `messages`).
-- Valid OAuth redirect URIs: `https://$DOMAIN/channels/connect/facebook` and `https://$DOMAIN/channels/connect/instagram`
-  (the latter also in the Instagram Login settings). Add `$DOMAIN` to the JS SDK allowed domains.
-- Data deletion callback: `https://$DOMAIN/api/v1/meta/data-deletion`; deauthorize callback:
-  `https://$DOMAIN/api/v1/meta/deauthorize`.
-- Google OAuth redirect URI (if used): `https://$DOMAIN/api/auth/callback/google`.
-
-> `POSTGRES_PASSWORD` and `APP_DB_PASSWORD` are applied only when the database volume is **first** created. To change
-> them later, run `ALTER ROLE` inside Postgres first, then update the secret.
-
-## 5. First deploy
-
-1. Push to `main`, or run **Actions → Deploy → Run workflow**.
-2. The workflow runs these steps:
-   1. **CI**: lint, typecheck, migrations and tests against Postgres 17 + pgvector and Valkey, then build.
-   2. **Build**: four images (`web`, `api`, `ingest`, `worker`) with buildx and the GitHub Actions layer cache, pushed
-      to `ghcr.io/<owner>/<repo>-<svc>` with the tags `<git sha>` and `latest`.
-   3. **Deploy** (environment `production`):
-      - copy `docker-compose.prod.yml`, `Caddyfile`, the Centrifugo config, the Postgres init script and
-        `scripts/{deploy,backup-postgres}.sh` to the server with scp
-      - write `.env` from `PROD_ENV_FILE`
-      - log the server in to GHCR and run `scripts/deploy.sh deploy --tag <sha> --prefix ghcr.io/<owner>/<repo>`
-3. `deploy.sh` then works through these steps on the server:
-   1. preflight checks (required files and secrets)
-   2. `docker compose pull` (retried)
-   3. start postgres and redis, then wait until they are healthy
-   4. run **`migrate`** as a one-shot. If it fails, the live release keeps running and nothing else changes.
-   5. promote the release (`.release.env` ← new tag, `.release.env.prev` ← old tag)
-   6. `docker compose up -d --remove-orphans`
-   7. wait until every container reports `healthy`
-   8. smoke-test `https://$DOMAIN/api/v1/health` and `/api/health` through Caddy on the loopback
-   9. **if any check fails, roll back to the previous tag automatically** and fail the job
-   10. on success, prune old app images; the current and previous tags are kept for fast rollback
-4. Seed the platform data once. This upserts the super-admin from `SEED_SUPERADMIN_*`, feature flags, model prices and
-   the six Bangla tutorials. No demo workspace is created in production.
+1. Push to `main` (or **Actions → Deploy → Run workflow**).
+2. The workflow:
+   1. **CI**: Pint, PHPStan, migrations + Pest against Postgres 17/pgvector and Valkey, TypeScript, lint, build.
+   2. **Build**: the `app` and `ssr` images, pushed as `ghcr.io/<owner>/<repo>[-ssr]:<git sha>` and `:latest`.
+   3. **Deploy** (environment `production`): uploads `docker-compose.prod.yml`, `Caddyfile`, the backup image
+      sources, the Postgres init script and `scripts/*.sh`, writes `.env`, logs the server in to GHCR and runs
+      `scripts/deploy.sh deploy --tag <sha> --image ghcr.io/<owner>/<repo>`.
+3. `deploy.sh` on the server:
+   1. checks files and required settings, takes a lock (no two deploys at once)
+   2. pulls the images, builds the small backup image
+   3. starts Postgres + Valkey and waits until they are healthy
+   4. runs **`php artisan migrate --force`** in a one-off container. If it fails, nothing else changes and the live
+      release keeps serving.
+   5. rolling restart: `app` + `ssr` first (Caddy holds requests for up to 15 s while the app restarts, so visitors
+      see no errors), then `horizon:terminate` (finishes running jobs) and `reverb:restart`, then everything else
+   6. waits until every container is healthy, then checks `https://$DOMAIN/up` and a websocket handshake on
+      `/app/<key>` through Caddy
+   7. **if anything fails, it rolls back to the previous release automatically** and the job goes red
+   8. removes old images (keeps the live and the previous one for fast rollback)
+4. Create the first platform admin (once):
 
    ```bash
-   ssh deploy@<server> /opt/ecom-ai-chat/scripts/deploy.sh seed
+   ssh deploy@<server>
+   cd /opt/ecom-ai-chat
+   scripts/deploy.sh artisan app:create-admin you@yourdomain.com --name="Your Name"
+   # prompts for a password (min 12 characters); running it for an existing user promotes that user
    ```
 
-   Sign in at `https://<domain>/login` with `SEED_SUPERADMIN_EMAIL`, open `/admin`, and change the password.
-5. Set up the Meta app:
-   - Webhook callback URL: `https://<domain>/webhooks/meta`
-   - Verify token: `META_WEBHOOK_VERIFY_TOKEN`
-   - OAuth redirect and data-deletion callbacks are served by the API under `https://<domain>/api/v1/…`. See
-     `docs/research/03-…` to `05-…`.
-6. Google OAuth redirect URI: `https://<domain>/api/auth/callback/google`.
+   Never run the demo seeder (`db:seed`) in production.
 
-Concurrent deploys never overlap. The workflow uses the concurrency group `deploy-production` without cancellation,
-and `deploy.sh` also holds a `flock`.
+## 8. Meta, Google and TikTok settings
 
-## 6. Rollback
+At developers.facebook.com → your app (replace `$DOMAIN`):
 
-**Automatic:** a release that fails its health checks is rolled back by `deploy.sh`, and the job goes red.
+| Setting | Value |
+|---|---|
+| Webhook callback URL (Page, Instagram, WhatsApp) | `https://$DOMAIN/webhooks/meta` (per product also `…/webhooks/meta/page`, `/instagram`, `/whatsapp`) |
+| Verify token | `META_WEBHOOK_VERIFY_TOKEN` |
+| Subscriptions | Page: `messages`, `messaging_postbacks`, `message_echoes`, `feed`; Instagram: `messages`, `comments`; WhatsApp: `messages` |
+| Valid OAuth redirect URIs | `https://$DOMAIN/channels/facebook/callback`, `https://$DOMAIN/channels/instagram/callback` |
+| Data deletion callback | `https://$DOMAIN/meta/data-deletion` |
+| Deauthorize callback | `https://$DOMAIN/meta/deauthorize` |
+| JS SDK allowed domains | `$DOMAIN` |
 
-**From GitHub:** go to **Actions → Deploy → Run workflow** and set `image_tag` to the git sha you want. CI and the
-build are skipped, the images are checked in GHCR, and the normal deploy runs.
+- Google OAuth redirect URI: `https://$DOMAIN/auth/google/callback`.
+- TikTok: redirect URI `https://$DOMAIN/tiktok/callback/` (with the trailing slash), webhook `https://$DOMAIN/webhooks/tiktok`.
 
-**On the server (fastest, no GitHub needed):**
+Check the exact paths any time with `scripts/deploy.sh artisan route:list --path=webhooks`.
+
+## 9. Realtime (Reverb)
+
+Browsers connect to `wss://$DOMAIN/app/<REVERB_APP_KEY>`; Laravel publishes to `https://$DOMAIN/apps/<id>/events`.
+Caddy routes both paths to the `reverb` container. Inside Docker, `$DOMAIN` resolves to Caddy, so the app's
+broadcasts never leave the server. The browser gets host/port/key from the page props, so changing them needs no
+rebuild.
+
+Quick check from anywhere: open the inbox in two tabs, send a message, and it should appear in the other tab.
+`scripts/deploy.sh logs reverb` shows connections.
+
+## 10. Rollback
+
+**Automatic:** a release that fails its health checks is rolled back by `deploy.sh` and the job goes red.
+
+**From GitHub:** **Actions → Deploy → Run workflow**, set `image_tag` to an earlier git sha. CI and the build are
+skipped, the images are checked in GHCR, and the normal deploy runs.
+
+**On the server (fastest):**
 
 ```bash
 ssh deploy@<server>
 cd /opt/ecom-ai-chat
-scripts/deploy.sh status                 # live + previous tag, container health, last releases
+scripts/deploy.sh status                 # live + previous release, container health, history
 scripts/deploy.sh rollback               # back to the previous release
-scripts/deploy.sh rollback --tag <sha>   # any earlier tag (must be pullable or still local)
+scripts/deploy.sh rollback --tag <sha>   # any earlier release (must be pullable or still on the server)
 ```
 
-> **Migrations are not rolled back.** Rolling back swaps images only. Keep every migration backward compatible with
-> the previous release (expand → deploy → contract): add nullable columns or new tables first, and drop or rename
-> only in a later release. If a migration has to be undone, write a new forward migration.
+> **Migrations are not rolled back.** Rollback swaps images only, so every migration must stay compatible with the
+> previous release (expand → deploy → contract): add nullable columns/new tables first, drop or rename only in a later
+> release. To undo a migration, ship a new forward migration.
 
-## 7. Backups
+## 11. Logs, Horizon, health
 
 ```bash
 ssh deploy@<server>
-/opt/ecom-ai-chat/scripts/backup-postgres.sh install-cron   # daily 03:30 Asia/Dhaka (21:30 UTC)
-/opt/ecom-ai-chat/scripts/backup-postgres.sh backup         # run one now
-/opt/ecom-ai-chat/scripts/backup-postgres.sh list
+cd /opt/ecom-ai-chat
+scripts/deploy.sh status
+scripts/deploy.sh logs                  # everything, follow
+scripts/deploy.sh logs app horizon      # just these (Laravel logs are JSON on stderr)
+scripts/deploy.sh artisan horizon:status
+scripts/deploy.sh artisan queue:failed  # failed jobs; retry with: scripts/deploy.sh artisan queue:retry all
+docker stats                            # CPU / memory per container
 ```
 
-- Each run writes `backups/ecom-<UTC stamp>.dump` (`pg_dump` custom format), a `.sha256` file, and
-  `globals-<stamp>.sql` (roles without passwords). It checks the archive with `pg_restore --list` and deletes local
-  files older than `BACKUP_RETENTION_DAYS` (default 14).
-- **Off-site copy (recommended):** set `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`
-  (`https://<account_id>.r2.cloudflarestorage.com`), `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY` in
-  `PROD_ENV_FILE`. Use a separate R2 bucket and an API token scoped to that bucket only. Add an R2 lifecycle rule for
-  remote retention, for example 30 days.
-- The log is in `/opt/ecom-ai-chat/backup.log` and is rotated weekly.
-- Redis data (queues) is persisted with AOF on the `redisdata` volume. It is not backed up, because queues rebuild from
-  Postgres state and Meta retries webhooks.
+- **Horizon dashboard:** `https://$DOMAIN/horizon` (platform admins only). Shows queue throughput, wait times,
+  failed jobs and retries.
+- **Health endpoint:** `https://$DOMAIN/up` (200 when Laravel boots). Point an uptime monitor at it
+  (UptimeRobot / Better Stack), plus a keyword check on the login page.
+- Container logs rotate automatically (20 MB × 5 files per container).
 
-**Restore** (destructive: stops the apps, recreates the database, re-applies migrations and grants, restarts):
+## 12. Backups and restore
 
-```bash
-scripts/backup-postgres.sh restore backups/ecom-20270115T213000Z.dump --yes
-```
-
-Test a restore every month on a scratch server.
-
-## 8. Logs and operations
+The `backup` container dumps the database every night at **03:30 Bangladesh time** (`BACKUP_CRON`, UTC), verifies the
+archive, writes a sha256, uploads it to the backups R2 bucket, and deletes local copies older than 14 days and remote
+copies older than 30 days.
 
 ```bash
 cd /opt/ecom-ai-chat
-scripts/deploy.sh logs api worker-ai        # follow logs (JSON, pino)
-scripts/deploy.sh status
-alias dc='docker compose -f docker-compose.prod.yml --env-file .env --env-file .release.env'
-dc ps
-dc logs --since 1h ingest | grep '"level":50'   # errors only (pino level 50)
-dc restart worker-core
-dc exec postgres psql -U postgres ecom
-dc exec redis valkey-cli info memory
-docker stats
+scripts/backup.sh run        # take one now (do this before risky changes)
+scripts/backup.sh list       # local + R2
+scripts/backup.sh logs       # last runs
+scripts/restore.sh ecom-20270115T213000Z.dump --yes
 ```
 
-- Container logs use the `json-file` driver with rotation: 20 MB × 5 files per container, compressed.
-- Caddy access logs are JSON on stdout: `dc logs caddy`.
-- Health endpoints: `https://<domain>/api/v1/health` (API, Postgres and Redis checks) and `https://<domain>/api/health`
-  (web liveness).
-- **Changing configuration:** update the `PROD_ENV_FILE` secret, then run **Deploy** with `image_tag` set to the live
-  sha (`scripts/deploy.sh status` shows it). The `.env` is rewritten and the containers are recreated.
-- **Rotating secrets:**
-  - `APP_ENCRYPTION_KEY`: use `APP_ENCRYPTION_KEY_PREVIOUS` during the rotation.
-  - `META_APP_SECRET`: use `META_APP_SECRET_PREVIOUS`.
-  - Centrifugo HMAC: update the secret and redeploy. Clients reconnect with new tokens.
+`restore.sh` first takes a safety backup of the current database, stops the app, Horizon, Reverb and the scheduler
+(visitors see the "updating" page), replaces the database, runs any newer migrations and starts everything again.
+If the file is not on the server it is downloaded from R2 first.
 
-## 9. Scaling notes
+Practise a restore once before launch (e.g. on a throwaway VPS) so you know it works.
 
-The single VPS is right for L1. Scale in this order:
+Valkey (queues/cache) is persisted with AOF on its volume but not backed up: queued jobs can be rebuilt and Meta
+retries webhooks.
 
-1. **Vertical first.** Resize the VPS, then raise the limits in `PROD_ENV_FILE` (`API_MEMORY`, `WORKER_AI_CPUS`,
-   `PG_SHARED_BUFFERS` ≈ 25% of RAM, `PG_EFFECTIVE_CACHE_SIZE` ≈ 50–75%, `REDIS_MAXMEMORY`, …).
-2. **Worker concurrency.** `WORKER_AI_CONCURRENCY` is bounded by LLM rate limits; `WORKER_CORE_CONCURRENCY` by the
-   Meta per-page send limits.
-3. **More worker processes.** Add services that copy `worker-ai`, or run with a split `WORKER_CORE_ROLES` (for example
-   `inbound,outbound` in one service and `media,knowledge,playbooks,usage,outbox` in another). Only **one** process may
-   run the `scheduler` role.
-4. **Managed Postgres.** Move to a managed Postgres 17 with pgvector in the same region, point `DATABASE_URL` and
-   `DATABASE_MIGRATION_URL` at it (override in `PROD_ENV_FILE` and remove the derived values from the compose file),
-   and drop the `postgres` service. Keep the runtime role non-superuser and without `BYPASSRLS`.
-5. **Second VPS for workers.** Workers only need Postgres, Redis, Centrifugo's API and the internet. Before you split
-   hosts, put Postgres and Redis on a private network.
-6. **Multiple Centrifugo nodes.** Switch the engine to Redis (`CENTRIFUGO_ENGINE_TYPE=redis`,
-   `CENTRIFUGO_ENGINE_REDIS_ADDRESS=redis://:<password>@redis:6379/1`). With the memory engine, history and presence
-   live in one process.
-7. **API replicas.** `docker compose up -d --scale api=2` works because no service sets `container_name`. Caddy
-   resolves `api` through Docker DNS. Use `dynamic a` upstreams in the Caddyfile for proper load balancing.
-8. **Beyond one host:** the research plan's target is managed container hosting (research/10 §9).
-
-## Local development
+## 13. Local test of the production stack
 
 ```bash
-cp .env.example .env              # dev defaults already match docker-compose.yml
-docker compose up -d              # postgres (pgvector), valkey, centrifugo v6, minio + bucket, mailpit
-pnpm install
-pnpm db:migrate && pnpm db:seed
-pnpm dev
+docker build -f docker/Dockerfile -t ecom-ai-chat:local .
+docker build -f docker/Dockerfile --target ssr -t ecom-ai-chat-ssr:local .
 ```
 
-| Service | URL |
-|---|---|
-| Postgres | `postgres://postgres:postgres@localhost:5432/ecom` (runtime role `ecom_app` / `ecom_app_password`) |
-| Valkey | `redis://localhost:6379` |
-| Centrifugo | `ws://localhost:8000/connection/websocket`, admin UI http://localhost:8000 (dev only, insecure) |
-| MinIO | S3 API http://localhost:9000, console http://localhost:9001 (`minioadmin` / `minioadmin`), bucket `ecom-media` |
-| Mailpit | SMTP `localhost:1025`, UI http://localhost:8025. Set `EMAIL_TRANSPORT=smtp` and `SMTP_URL=smtp://localhost:1025` to use it. |
-
-MinIO no longer publishes images to Docker Hub or Quay, so the dev stack uses Chainguard's MinIO build
-(`cgr.dev/chainguard/minio`). Production uses Cloudflare R2.
-
-Build and run the production images locally:
-
-```bash
-docker build -f docker/backend.Dockerfile --build-arg APP=api -t ecom-api .
-docker build -f docker/web.Dockerfile --build-arg NEXT_PUBLIC_APP_URL=http://localhost:3000 -t ecom-web .
-docker run --rm --env-file .env --network host ecom-api node packages/db/dist/scripts/migrate.js
-```
-
-## Troubleshooting
-
-| Symptom | Check |
-|---|---|
-| Certificate not issued | DNS A record points at the server; port 80 is open (`ufw status`); Cloudflare proxy is off for the first issuance; `dc logs caddy`. |
-| Deploy fails at "migrations failed" | `dc run --rm migrate` shows the SQL error. The live release keeps serving. |
-| `service is unhealthy` during deploy | `deploy.sh` prints the last 60 log lines of that service. The usual cause is a bad `.env` value; every app validates its env with zod at startup and lists each problem. |
-| `permission denied` for a table at runtime | The runtime role is missing its grants. Run `scripts/deploy.sh migrate`, which re-grants. After restoring onto a new volume, create the role with `packages/db/sql/create-app-role.sql`. |
-| Realtime does not connect | `CENTRIFUGO_ALLOWED_ORIGINS` must include the app origin; `CENTRIFUGO_TOKEN_HMAC_SECRET` must match between the API and Centrifugo (both come from `.env`). |
-| Pull `denied` on the server | The GHCR login expired. Set `GHCR_PULL_TOKEN`, or run `docker login ghcr.io` with a `read:packages` PAT. |
+Then copy the bundle (as in `deploy.yml`) to a temp dir with an `.env` that sets `SITE_ADDRESS=http://ecom.localtest`,
+`DOMAIN=ecom.localtest`, `HTTP_PORT=18080`, `HTTPS_PORT=18443`, `APP_FORCE_HTTPS=off`, `SESSION_SECURE_COOKIE=false`,
+`REVERB_PORT=80`, `REVERB_SCHEME=http`, and a `.release.env` with `IMAGE=ecom-ai-chat` / `IMAGE_TAG=local`, and run
+`SKIP_PULL=true scripts/deploy.sh deploy --tag local --image ecom-ai-chat`. Use
+`curl -H 'Host: ecom.localtest' http://127.0.0.1:18080/up`.

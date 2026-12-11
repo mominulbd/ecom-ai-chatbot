@@ -1,15 +1,13 @@
-# Ecom AI Chat — Caddy reverse proxy (automatic HTTPS via Let's Encrypt / ZeroSSL).
+# Ecom AI Chat: edge proxy (automatic HTTPS via Let's Encrypt / ZeroSSL). The only container with public ports.
 #
-# Routing for https://{$DOMAIN}:
-#   /api/v1/*, /api/auth/*  -> api:4000        (NestJS + Better Auth)
-#   /webhooks/*             -> ingest:4100     (Meta webhooks; callback URL https://{$DOMAIN}/webhooks/meta)
-#   /connection/*           -> centrifugo:8000 (realtime websocket; nothing else of Centrifugo is exposed)
-#   everything else         -> web:3000        (Next.js, including /api/health and /admin)
+#   https://{$DOMAIN}
+#     /app/*, /apps/*   -> reverb:8085   Reverb (Pusher protocol): wss://{$DOMAIN}/app/<key> for browsers,
+#                                        POST /apps/<id>/events for Laravel's broadcaster
+#     everything else   -> app:8080      FrankenPHP (Laravel: web, /api/v1, /webhooks/meta, /horizon, /up)
 #
-# DOMAIN and ACME_EMAIL come from the container environment (deploy/docker-compose.prod.yml).
+# SITE_ADDRESS defaults to DOMAIN. Set it to e.g. "http://ecom.localtest" for a plain-HTTP local test.
 {
 	email {$ACME_EMAIL}
-	# Admin API stays on the container loopback (used by the healthcheck only).
 	admin 127.0.0.1:2019
 	servers {
 		protocols h1 h2 h3
@@ -26,83 +24,66 @@
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		Permissions-Policy "camera=(), microphone=(self), geolocation=()"
 		-Server
 		-X-Powered-By
 	}
 }
 
 (proxy_defaults) {
-	header_up X-Real-IP {remote_host}
-	# Fail over quickly to a 502 instead of hanging while a container restarts during a deploy.
-	lb_try_duration 10s
+	# Ride out a container restart during a deploy (retries for up to 15 s) instead of returning 502.
+	lb_try_duration 15s
 	lb_try_interval 250ms
 }
 
-{$DOMAIN} {
+{$SITE_ADDRESS} {
 	import security_headers
-	encode zstd gzip
 
 	log {
 		output stdout
 		format json
 	}
 
-	# Meta webhooks: small JSON bodies, must answer fast (ingest acks in < 200 ms).
-	handle /webhooks/* {
-		request_body {
-			max_size 2MB
-		}
-		reverse_proxy ingest:4100 {
-			import proxy_defaults
-		}
-	}
-
-	# Realtime websocket (Centrifugo). Long-lived connections; the server API (/api) is never routed.
-	handle /connection/* {
-		reverse_proxy centrifugo:8000 {
+	# Websockets (and Reverb's HTTP API used by the app's broadcaster).
+	@reverb path /app/* /apps/*
+	handle @reverb {
+		reverse_proxy reverb:8085 {
 			import proxy_defaults
 			stream_close_delay 5m
 		}
 	}
 
-	# Knowledge PDF uploads (multipart, up to 20 MB per file + form overhead).
-	handle /api/v1/knowledge/documents {
+	# Meta webhooks: small JSON bodies; Laravel acks in < 100 ms and queues the work.
+	handle /webhooks/* {
 		request_body {
-			max_size 25MB
+			max_size 2MB
 		}
-		reverse_proxy api:4000 {
+		reverse_proxy app:8080 {
 			import proxy_defaults
 		}
 	}
 
-	# Dashboard / admin REST API and Better Auth.
-	@api path /api/v1/* /api/auth/*
-	handle @api {
-		request_body {
-			max_size 10MB
-		}
-		reverse_proxy api:4000 {
-			import proxy_defaults
-		}
-	}
-
-	# Next.js app (marketing, auth, merchant app, admin console, /api/health).
 	handle {
-		reverse_proxy web:3000 {
+		encode zstd gzip
+		request_body {
+			max_size 30MB
+		}
+		reverse_proxy app:8080 {
 			import proxy_defaults
 		}
 	}
 
 	handle_errors {
-		# Friendly maintenance page for browsers only; API/webhook/websocket clients get the bare status.
+		# Friendly page for browsers while the app restarts; API/webhook/websocket clients get the bare status.
 		@unavailable {
 			expression {err.status_code} in [502, 503, 504]
-			not path /api/* /webhooks/* /connection/*
+			not path /api/* /webhooks/* /app/* /apps/* /up
 		}
 		handle @unavailable {
 			header Content-Type "text/html; charset=utf-8"
 			header Retry-After "15"
-			respond `<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ecom AI Chat</title><meta http-equiv="refresh" content="15"></head><body style="font-family:'Noto Sans Bengali',Inter,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0"><main style="text-align:center;max-width:28rem;padding:2rem"><div style="width:3rem;height:3rem;border-radius:.75rem;background:#4f46e5;margin:0 auto 1.5rem"></div><h1 style="font-size:1.25rem;margin:0 0 .5rem">একটু অপেক্ষা করুন, আমরা আপডেট করছি</h1><p style="color:#94a3b8;margin:0">We are deploying an update. This page refreshes automatically.</p></main></body></html>` 503
+			respond `<!doctype html><html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ecom AI Chat</title><meta http-equiv="refresh" content="15"></head><body style="font-family:'Noto Sans Bengali',Inter,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;display:grid;place-items:center;min-height:100vh;margin:0"><main style="text-align:center;max-width:28rem;padding:2rem"><h1 style="font-size:1.25rem;margin:0 0 .5rem">একটু অপেক্ষা করুন, আমরা আপডেট করছি</h1><p style="color:#94a3b8;margin:0">We are deploying an update. This page refreshes automatically.</p></main></body></html>` 503
 		}
 	}
 }

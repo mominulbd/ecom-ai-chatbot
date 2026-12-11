@@ -1,0 +1,9 @@
+/*
+ * Self-hosted fonts (bundled by Vite from @fontsource, served from our own origin).
+ * Inter (EN/*), Noto Sans Bengali (BN/*), JetBrains Mono (EN/Mono). Each face has unicode-range
+ * subsets, so the browser only downloads the scripts a page actually uses.
+ */
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/noto-sans-bengali/wght.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@import '@fontsource/jetbrains-mono/latin-500.css';

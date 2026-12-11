@@ -1,0 +1,26 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/nesbot/carbon/extension.neon
+    # Errors that existed when CI was introduced (app mid-build). New code must not add to it; shrink it over time
+    # (regenerate after fixing: composer phpstan:baseline).
+    - phpstan-baseline.neon
+
+parameters:
+    paths:
+        - app/
+        - bootstrap/app.php
+        - config/
+        - database/
+        - routes/
+
+    level: 7
+
+    # Read each model's casts() method so enum/array casts type correctly (otherwise every cast column is `string`).
+    parseModelCastsMethod: true
+
+    tmpDir: storage/framework/cache/phpstan
+    parallel:
+        maximumNumberOfProcesses: 4
+
+    # Baseline entries that get fixed should not fail CI.
+    reportUnmatchedIgnoredErrors: false

@@ -6,11 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       image_tag:
-        description: "Deploy an EXISTING image tag (git sha) instead of building; use for rollbacks. Empty = build this commit."
+        description: "Deploy an EXISTING image tag (git sha) instead of building, e.g. to roll back. Empty = build this commit."
         required: false
         default: ""
       skip_ci:
-        description: "Skip lint/typecheck/test before building (emergency hotfix only)"
+        description: "Skip CI before building (emergency hotfix only)"
         type: boolean
         required: false
         default: false
@@ -18,7 +18,7 @@ on:
 permissions:
   contents: read
 
-# Never run two deploys at once; a newer push waits for the running deploy instead of cancelling it mid-rollout.
+# Never run two deploys at once; a newer push waits for the running one instead of cancelling it mid-rollout.
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -31,31 +31,26 @@ jobs:
     name: CI
     if: ${{ !inputs.image_tag && !inputs.skip_ci }}
     uses: ./.github/workflows/ci.yml
-    secrets: inherit
 
   build:
-    name: Build ${{ matrix.svc }} image
+    name: Build + push images
     needs: ci
     if: ${{ !cancelled() && !inputs.image_tag && (needs.ci.result == 'success' || needs.ci.result == 'skipped') }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
-    strategy:
-      fail-fast: true
-      matrix:
-        include:
-          - { svc: web, dockerfile: docker/web.Dockerfile, app: web, port: "3000" }
-          - { svc: api, dockerfile: docker/backend.Dockerfile, app: api, port: "4000" }
-          - { svc: ingest, dockerfile: docker/backend.Dockerfile, app: ingest, port: "4100" }
-          - { svc: worker, dockerfile: docker/backend.Dockerfile, app: worker, port: "4200" }
+    outputs:
+      image: ${{ steps.image.outputs.name }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Image name
         id: image
-        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY,,}-${{ matrix.svc }}" >> "$GITHUB_OUTPUT"
+        run: echo "name=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@v3
 
@@ -65,45 +60,53 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ steps.image.outputs.name }}
-          tags: |
-            type=raw,value=${{ github.sha }}
-            type=raw,value=latest
-          labels: |
-            org.opencontainers.image.title=ecom-ai-chat-${{ matrix.svc }}
-
-      - name: Build and push
+      - name: Build + push app image
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: ${{ matrix.dockerfile }}
+          file: docker/Dockerfile
+          target: app
           platforms: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=ecom-ai-chat
           build-args: |
-            APP=${{ matrix.app }}
-            PORT=${{ matrix.port }}
             APP_VERSION=${{ github.sha }}
-            NEXT_PUBLIC_APP_URL=${{ vars.NEXT_PUBLIC_APP_URL || format('https://{0}', vars.APP_DOMAIN) }}
-            NEXT_PUBLIC_SUPPORT_EMAIL=${{ vars.NEXT_PUBLIC_SUPPORT_EMAIL || 'support@ecomaichat.com' }}
-            NEXT_PUBLIC_GOOGLE_AUTH_ENABLED=${{ vars.NEXT_PUBLIC_GOOGLE_AUTH_ENABLED || 'true' }}
-            NEXT_PUBLIC_META_APP_ID=${{ vars.NEXT_PUBLIC_META_APP_ID }}
-            NEXT_PUBLIC_META_FLB_CONFIG_ID=${{ vars.NEXT_PUBLIC_META_FLB_CONFIG_ID }}
-            NEXT_PUBLIC_META_WA_ES_CONFIG_ID=${{ vars.NEXT_PUBLIC_META_WA_ES_CONFIG_ID }}
-          cache-from: type=gha,scope=${{ matrix.svc }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.svc }}
+            VITE_APP_NAME=${{ vars.APP_NAME || 'Ecom AI Chat' }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app
+
+      - name: Build + push SSR image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: ssr
+          platforms: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
+          push: true
+          tags: |
+            ${{ steps.image.outputs.name }}-ssr:${{ github.sha }}
+            ${{ steps.image.outputs.name }}-ssr:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=ecom-ai-chat-ssr
+          build-args: |
+            APP_VERSION=${{ github.sha }}
+            VITE_APP_NAME=${{ vars.APP_NAME || 'Ecom AI Chat' }}
+          cache-from: type=gha,scope=app
 
   deploy:
     name: Deploy to VPS
     needs: build
     if: ${{ !cancelled() && (needs.build.result == 'success' || (inputs.image_tag && needs.build.result == 'skipped')) }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: read
       packages: read
@@ -114,23 +117,25 @@ jobs:
       APP_DIR: ${{ vars.VPS_APP_DIR || '/opt/ecom-ai-chat' }}
       IMAGE_TAG: ${{ inputs.image_tag || github.sha }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Resolve image prefix
-        run: echo "IMAGE_PREFIX=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - name: Resolve image
+        run: echo "IMAGE=${REGISTRY}/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
-      - name: Validate inputs
-        run: |
-          [[ "$IMAGE_TAG" =~ ^[A-Za-z0-9._-]{1,128}$ ]] || { echo "::error::invalid image tag '$IMAGE_TAG'"; exit 1; }
-          for s in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS PROD_ENV_FILE; do
-            [[ -n "${!s}" ]] || { echo "::error::secret $s is not set in the production environment"; exit 1; }
-          done
+      - name: Validate inputs + secrets
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
           PROD_ENV_FILE: ${{ secrets.PROD_ENV_FILE }}
+        run: |
+          [[ "$IMAGE_TAG" =~ ^[A-Za-z0-9._-]{1,128}$ ]] || { echo "::error::invalid image tag '$IMAGE_TAG'"; exit 1; }
+          for s in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS PROD_ENV_FILE; do
+            [[ -n "${!s}" ]] || { echo "::error::secret $s is not set in the production environment"; exit 1; }
+          done
 
       - uses: docker/login-action@v3
         with:
@@ -140,21 +145,18 @@ jobs:
 
       - name: Check images exist
         run: |
-          for svc in web api ingest worker; do
-            docker buildx imagetools inspect "${IMAGE_PREFIX}-${svc}:${IMAGE_TAG}" >/dev/null \
-              || { echo "::error::image ${IMAGE_PREFIX}-${svc}:${IMAGE_TAG} not found"; exit 1; }
+          for ref in "${IMAGE}:${IMAGE_TAG}" "${IMAGE}-ssr:${IMAGE_TAG}"; do
+            docker buildx imagetools inspect "$ref" >/dev/null || { echo "::error::image $ref not found"; exit 1; }
           done
 
       - name: Assemble release bundle
         run: |
-          rm -rf bundle && mkdir -p bundle/scripts bundle/postgres/initdb bundle/centrifugo
+          rm -rf bundle && mkdir -p bundle/scripts bundle/backup bundle/postgres/initdb
           cp deploy/docker-compose.prod.yml deploy/Caddyfile deploy/env.prod.example bundle/
-          cp deploy/centrifugo/config.json bundle/centrifugo/
-          cp deploy/postgres/initdb/README.md bundle/postgres/initdb/
-          # Single source of truth for the runtime role lives in @ecom/db.
-          cp packages/db/sql/create-app-role.sh bundle/postgres/initdb/10-create-app-role.sh
-          cp scripts/deploy.sh scripts/backup-postgres.sh bundle/scripts/
-          chmod 755 bundle/scripts/*.sh bundle/postgres/initdb/10-create-app-role.sh
+          cp deploy/postgres/initdb/*.sh bundle/postgres/initdb/
+          cp docker/backup/Dockerfile docker/backup/*.sh bundle/backup/
+          cp scripts/lib.sh scripts/deploy.sh scripts/backup.sh scripts/restore.sh bundle/scripts/
+          chmod 755 bundle/scripts/*.sh bundle/backup/*.sh bundle/postgres/initdb/*.sh
           find bundle -type f | sort
 
       - name: Configure SSH
@@ -189,8 +191,9 @@ jobs:
       - name: Upload deploy files
         run: |
           # shellcheck disable=SC2029 # client-side expansion is intended
-          ssh vps "mkdir -p '${APP_DIR}'"
-          cd bundle && scp -r ./* "vps:${APP_DIR}/"
+          ssh vps "mkdir -p '${APP_DIR}' && rm -rf '${APP_DIR}/backup'"
+          # shellcheck disable=SC2029
+          tar -C bundle -czf - . | ssh vps "tar -C '${APP_DIR}' -xzf -"
 
       - name: Write production .env
         env:
@@ -208,10 +211,10 @@ jobs:
           # shellcheck disable=SC2029 # client-side expansion is intended
           printf '%s' "$GHCR_TOKEN" | ssh vps "docker login ${REGISTRY} -u '${GHCR_USER}' --password-stdin"
 
-      - name: Deploy (pull, migrate, roll out, health check, auto-rollback)
+      - name: Deploy (pull, migrate, rolling restart, health check, auto-rollback)
         run: |
           # shellcheck disable=SC2029 # client-side expansion is intended
-          ssh vps "'${APP_DIR}/scripts/deploy.sh' deploy --tag '${IMAGE_TAG}' --prefix '${IMAGE_PREFIX}'"
+          ssh vps "'${APP_DIR}/scripts/deploy.sh' deploy --tag '${IMAGE_TAG}' --image '${IMAGE}'"
 
       - name: Release status
         if: always()
@@ -221,15 +224,19 @@ jobs:
 
       - name: Summary
         if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          TRIGGER: ${{ github.event_name }}
+          ACTOR: ${{ github.actor }}
         run: |
           {
-            echo "### Deploy ${{ job.status }}"
+            echo "### Deploy ${JOB_STATUS}"
             echo ""
             echo "| | |"
             echo "|---|---|"
             echo "| Tag | \`${IMAGE_TAG}\` |"
-            echo "| Images | \`${IMAGE_PREFIX}-{web,api,ingest,worker}:${IMAGE_TAG}\` |"
-            echo "| Trigger | ${{ github.event_name }} by ${{ github.actor }} |"
+            echo "| Images | \`${IMAGE}:${IMAGE_TAG}\`, \`${IMAGE}-ssr:${IMAGE_TAG}\` |"
+            echo "| Trigger | ${TRIGGER} by ${ACTOR} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean up credentials
@@ -239,6 +246,5 @@ jobs:
           # so manual rollbacks on the server can pull older images.
           HAS_PULL_PAT: ${{ secrets.GHCR_PULL_TOKEN != '' }}
         run: |
-          # shellcheck disable=SC2029 # client-side expansion is intended
-          if [[ "$HAS_PULL_PAT" != "true" && -f ~/.ssh/config ]]; then ssh vps "docker logout ${REGISTRY}" || true; fi
+          if [[ "$HAS_PULL_PAT" != "true" && -f ~/.ssh/config ]]; then ssh vps 'docker logout ghcr.io' || true; fi
           rm -f ~/.ssh/deploy_key

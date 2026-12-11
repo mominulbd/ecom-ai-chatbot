@@ -1,257 +1,116 @@
-# Ecom AI Chat: engineering conventions (L1)
+# Ecom AI Chat (Laravel): engineering conventions
 
-Read this before you change code. It covers who owns which folder, how a feature module is built, the tenancy and money rules, and the shared formats for errors, queues, realtime and env vars.
+Read this and `docs/architecture/laravel-architecture.md` before you change code. Several agents work in this repo at the same time: **edit only what you own** (section 1). When you need something outside your area, make the smallest additive change and list it in your final report.
 
-## 1. Repo layout and folder ownership
+## 0. Reference material
 
-```
-apps/
-  web/        Next.js App Router + Tailwind v4 + next-intl            owner: web agent
-  api/        NestJS (Fastify) /api/v1 + Better Auth at /api/auth    owner: foundation (core) + feature agents (modules)
-    src/config, db, redis, auth, tenancy, queue, realtime, health, common   foundation (core): do not edit without coordinating
-    src/modules/<feature>/                                          one folder per feature agent (see the list below)
-  ingest/     Fastify Meta webhook receiver                          owner: ingest agent
-  worker/     BullMQ workers + scheduler (WORKER_ROLES)              owner: worker agent
-packages/
-  contracts/  zod DTOs, endpoints map, queue jobs, realtime events   owner: foundation; feature agents may ADD schemas
-  shared/     env, logger, crypto, bn/en format, ids, errors         owner: foundation
-  db/         Drizzle schema, migrations, seed, tenancy helpers      owner: foundation; feature agents may ADD columns/tables via migrations
-  channels/   ChannelAdapter + Meta Graph clients + formatters       owner: channels agent
-  ai/         LLMGateway, tools, guardrails, verifier                owner: AI agent
-docs/dev/     this file
-```
+- **Legacy Node/TS build** (feature-complete L1, the logic reference): read-only checkout at
+  `/private/tmp/claude-501/s/528796251314/scratchpad/legacy` (if missing, use `git show legacy-node-l1:<path>`).
+  - Data model: `packages/db/src/schema/*.ts` · business logic: `apps/api/src/modules/<feature>/*.service.ts`
+  - Worker flows: `apps/worker/src/**` · AI: `packages/ai/src/**` · Meta adapters: `packages/channels/src/**`
+  - React UI that already matched the Figma design: `apps/web/components/**`, `apps/web/app/**`, i18n strings in `apps/web/messages/{bn,en}.json`
+  - Port the behaviour and the UI. Do not copy Node-only patterns.
+- **Product and research:** `docs/01-product-plan-v2.md`, `docs/research/*.md` (Meta, WhatsApp, Instagram and TikTok API notes, plus the AI engine in 09).
+- **Design:** Figma file key `5FCKdVz7FCYwF4648lm4BA`. The page and frame node IDs for every screen are in `docs/design/screens-log.md`; tokens are in `docs/design/design-system.md`.
 
-API feature modules (all are already imported in `apps/api/src/app.module.ts`): `workspaces`, `team`, `audit`, `channels`, `meta-callbacks`, `inbox`, `contacts`, `comments`, `catalog`, `orders`, `delivery`, `knowledge`, `ai-settings`, `test-lab`, `playbooks`, `home`, `tutorials`, `admin`, `usage`.
+## 1. Folder ownership
 
-Rules:
-- Edit only the folders you own. If you need a change elsewhere (a new contract, a column, a core helper), make the smallest additive change and say so in your report. Never rename or remove what another agent depends on.
-- `packages/contracts` is the single source of truth for every request/response, job payload and realtime event. The API validates with it and the web types its client from it. Do not define DTOs anywhere else.
-- Dockerfiles, compose files, Caddy and CI belong to the deploy agent.
+Replace `<Domain>` with your domain in StudlyCase (`Inbox`, `Channels`, `Ai`, `Commerce`, `Workspace`) and `<domain>` with it in lowercase.
 
-## 2. How packages are built and consumed
-
-- ESM everywhere (`"type": "module"`, `module: NodeNext`). Relative imports must end in `.js`, even in `.ts` files.
-- TypeScript 7 (`tsc` is the native compiler), strict mode, `noUncheckedIndexedAccess`.
-- Each package exports `dist/` for runtime and has a custom export condition `@ecom/source` that points at `src/`:
-  - `tsconfig.base.json` sets `customConditions: ["@ecom/source"]`, so typechecking and editors read the sources and no build is needed first.
-  - `tsconfig.build.json` resets `customConditions: []`, so builds compile against dependencies' `dist/*.d.ts`. Turbo runs `^build` first.
-  - `tsx` dev scripts pass `--conditions=@ecom/source` and run the TS sources directly. This applies to ingest, worker and the db scripts.
-- The API cannot run on tsx, because Nest DI needs `emitDecoratorMetadata`, which esbuild does not emit. `apps/api/scripts/dev.mjs` runs `tsc --watch` plus `node --watch dist/main.js` instead.
-- Browser code (apps/web) may import `@ecom/contracts`, `@ecom/shared/format`, `@ecom/shared/ids` and `@ecom/shared/errors`. It must never import `@ecom/shared` (root), `@ecom/db` or other Node-only modules.
-- Dev processes load the root `.env` with `--env-file-if-exists=../../.env`.
-
-Commands (repo root):
-
-| Command | What it does |
+| Path | Owner |
 |---|---|
-| `pnpm dev` | turbo: builds packages, then runs every `dev` in watch mode |
-| `pnpm build` / `pnpm typecheck` / `pnpm test` | turbo across the workspace |
-| `pnpm db:generate` | drizzle-kit: SQL migration from schema changes |
-| `pnpm db:migrate` | applies migrations as `DATABASE_MIGRATION_URL`, then grants DML to `DB_APP_ROLE` |
-| `pnpm db:seed` | super-admin, flags, model prices, 6 tutorials and the demo workspace "ডেমো শপ" (demo workspace not in production) |
-| `pnpm --filter @ecom/db db:generate:custom --name=<x>` | empty hand-written SQL migration |
+| `database/migrations/*` (base schema), `app/Models/*`, `app/Models/Concerns`, `app/Support/**`, `app/Services/Ai/**`, `app/Http/Middleware/*`, `bootstrap/app.php`, `routes/web.php`, `routes/api.php`, `routes/channels.php`, `config/*`, `app/Http/Controllers/Api/V1/Auth/*`, `app/Exceptions` | **backend core** (wave 1) |
+| `resources/css/**`, `resources/js/components/ui/**`, `resources/js/components/shell/**`, `resources/js/layouts/**`, `resources/js/lib/**`, `resources/js/hooks/**`, `resources/js/i18n/**`, `resources/js/types/**`, `resources/js/pages/auth/**`, `resources/views/app.blade.php`, `public/fonts` | **frontend core** (wave 1) |
+| `app/Actions/<Domain>/`, `app/Http/Controllers/Web/<Domain>/`, `app/Http/Controllers/Api/V1/<Domain>/`, `app/Http/Requests/<Domain>/`, `app/Http/Resources/<Domain>/`, `app/Jobs/<Domain>/`, `app/Events/<Domain>/`, `app/Policies/<Domain>/`, `app/Services/<Domain or vendor>/`, `routes/web/<domain>.php`, `routes/api/v1/<domain>.php`, `resources/js/pages/<domain>/`, `resources/js/components/<domain>/`, `lang/{bn,en}/<domain>.php`, `tests/Feature/<Domain>/`, `database/migrations/*_<domain>_*.php` (new additive migrations) | **that feature agent** (wave 2) |
 
-## 3. Writing an API module
+- In wave 2 the core files belong to nobody: if you must touch one (to add a model relation, a nav item or a shared UI component), make an **additive** edit and say so in your report. Never rename or remove anything another domain uses.
+- Route files in `routes/web/*.php` and `routes/api/v1/*.php` are auto-loaded by core. Do not edit `routes/web.php` or `routes/api.php`.
+- Sidebar nav items come from `resources/js/components/shell/nav-items.ts`, which every domain may append to.
 
-```ts
-// apps/api/src/modules/catalog/catalog.controller.ts
-import { Controller, Get, Post } from "@nestjs/common";
-import { CreateProductBody, ProductListQuery, type Product, type ProductPage } from "@ecom/contracts";
-import { Roles } from "../../common/decorators.js";
-import { ZBody, ZQuery } from "../../common/zod.js";
-import { CatalogService } from "./catalog.service.js";
+## 2. Request flow (web + mobile parity, mandatory)
 
-@Controller("products")                    // => /api/v1/products (global prefix api/v1)
-export class CatalogController {
-  constructor(private readonly catalog: CatalogService) {}
+Every feature is exposed **twice** over the same logic:
 
-  @Get()
-  list(@ZQuery(ProductListQuery) q: ProductListQuery): Promise<ProductPage> {
-    return this.catalog.list(q);
-  }
+```php
+// app/Actions/Commerce/CreateProduct.php
+final class CreateProduct { public function handle(Workspace $ws, User $actor, array $data): Product { … } }
 
-  @Post()
-  @Roles("owner", "admin")
-  create(@ZBody(CreateProductBody) body: CreateProductBody): Promise<Product> {
-    return this.catalog.create(body);
-  }
+// app/Http/Controllers/Web/Commerce/ProductController.php    → Inertia
+public function store(StoreProductRequest $r, CreateProduct $create) {
+    $p = $create->handle(CurrentWorkspace::get(), $r->user(), $r->validated());
+    return to_route('products.edit', $p)->with('toast', __('commerce.product_saved'));
+}
+// app/Http/Controllers/Api/V1/Commerce/ProductController.php → JSON
+public function store(StoreProductRequest $r, CreateProduct $create) {
+    return ProductResource::make($create->handle(CurrentWorkspace::get(), $r->user(), $r->validated()))->response()->setStatusCode(201);
 }
 ```
 
-```ts
-// catalog.service.ts
-@Injectable()
-export class CatalogService {
-  constructor(private readonly tenant: TenantContext, private readonly realtime: RealtimeService, private readonly queues: QueueService) {}
+- **Validation:** `FormRequest` classes only, shared by both controllers.
+- **Output:** `JsonResource` classes only. Inertia props use the same resources (`ProductResource::collection($q->cursorPaginate(30))`). Never hand-build arrays for the API.
+- **Authorization:** policies (`$this->authorize()` / `Gate`) by workspace role. Agents cannot change workspace settings, billing or team; admins can do everything except delete the workspace or transfer ownership.
+- **Routes:** web `routes/web/<domain>.php` inside the group the core loader provides (`auth`, `verified`, `workspace` middleware), with names `<domain>.*`. API `routes/api/v1/<domain>.php` (prefix `/api/v1`, middleware `auth:sanctum`, `workspace`), with names `api.v1.<domain>.*`. RESTful verbs and plural nouns.
+- **API lists:** `cursorPaginate()` with a default of 30 and a maximum of 100, via `?per_page`. Filters are query params.
+- **Errors:** throw `App\Exceptions\DomainException::make('CODE', 'message', status)`. The handler renders `{message, code, errors?}` for the API and a flash toast for Inertia.
+- Document API endpoints with PHPDoc summaries so Scramble produces a usable OpenAPI spec at `/docs/api`.
 
-  list(q: ProductListQuery) {
-    const ws = this.tenant.workspaceId;
-    return this.tenant.run((tx) => tx.select().from(products).where(and(eq(products.workspaceId, ws), isNull(products.deletedAt))));
-  }
-}
-```
+## 3. Tenancy (non-negotiable)
 
-Register the controller and providers in your own `<feature>.module.ts`. Core providers are global, so you do not import them: `DB`, `REDIS`, `AUTH`, `API_ENV`, `APP_LOGGER`, `KEY_RING` (inject with `@Inject(TOKEN)`), plus `TenantContext`, `QueueService` and `RealtimeService`.
+- Every tenant table has a `workspace_id uuid` FK (cascade delete) and an index starting with `workspace_id`.
+- Every tenant model `use BelongsToWorkspace;` (global scope + auto-fill). Never query a tenant model with `withoutGlobalScopes()` outside admin code.
+- Get the workspace with `CurrentWorkspace::get()` / `CurrentWorkspace::id()`. Jobs receive `workspaceId` and call `CurrentWorkspace::set()` at the start of `handle()` (use the `InteractsWithWorkspace` job trait from core).
+- Route model binding goes through the scope automatically, so a model from another workspace returns 404.
 
-Paths, methods and access levels must match the `endpoints` map in `packages/contracts/src/endpoints.ts`. If you need a new endpoint, add it there first.
+## 4. IDs, time, money, phones
 
-### Access decorators (`apps/api/src/common/decorators.ts`)
+- **Primary keys:** UUID v7 (`HasUuids`) on every table, `users` included. Expose `id` as a string.
+- **Time:** `timestamptz` columns, stored in UTC. Resources output ISO-8601 (`->toIso8601String()`). Display in `Asia/Dhaka` (the workspace timezone).
+- **Money:** integers in **poisha** (1 BDT = 100 poisha). Columns are `*_minor bigint`. Resources expose `price_minor` as an integer plus `price_formatted` (locale-aware). Use `App\Support\Money` / `resources/js/lib/format.ts` (`formatBDT`, `parseTakaToMinor`).
+- **Phones:** E.164 (`+8801XXXXXXXXX`) via `App\Support\Phone::normalizeBd()`.
 
-| Decorator | Meaning | Matches `access` in `endpoints` |
-|---|---|---|
-| `@Public()` | no session needed | `public` |
-| `@UserScope()` | signed in, no workspace (for example `/me`, `POST /workspaces`, `/tutorials`) | `user` |
-| (none) | signed in **and** a member of the selected workspace | `workspace` |
-| `@Roles("owner","admin")` | as above, limited to these roles | `roles` |
-| `@PlatformAdmin()` / `@PlatformAdmin("super_admin")` | admin console. `super_admin` always passes | `platform` / `platformRoles` |
+## 5. i18n
 
-Parameter decorators: `@CurrentUser()`, `@CurrentWorkspace()` (`{ id, role, ... }`), `@CurrentSession()`, `@ReqCtx()` (the full context, including `impersonation`).
+- Bangla (`bn`) is the default; English (`en`) is the toggle. Strings live in `lang/{bn,en}/<domain>.php`. Use `__('domain.key')` in PHP and `t('domain.key')` in React (from `resources/js/i18n`). Never hard-code UI text.
+- Digits follow the UI language (bn → ১২৩, en → 123). Use `formatNumber`/`formatBDT`/`formatTime` from `resources/js/lib/format.ts`. Technical IDs and codes stay Latin. Bangla time renders as `৩:১২ PM`.
+- Fonts: Noto Sans Bengali (bn) and Inter (en).
 
-Global guards run in this order: `AuthGuard` (Better Auth session cookie), then `PlatformAdminGuard`, then `TenantGuard`.
+## 6. Frontend and Figma (100% match is the acceptance bar)
 
-How the workspace is chosen:
-1. The `X-Workspace-Id` header.
-2. If there is no header, the session's active workspace.
-3. If there is neither, the user's oldest membership.
+- Use **only** the design tokens from frontend core (CSS variables named after the Figma variables: `bg/surface` → `var(--bg-surface)`, exposed as Tailwind utilities such as `bg-surface`). No raw hex values and no arbitrary colours.
+- Build from the shared UI kit (`resources/js/components/ui`). If a Figma component is missing, add it there (additively) and not inside your domain.
+- **Process for every screen:**
+  1. Find the frame IDs in `docs/design/screens-log.md`.
+  2. Figma MCP: `create_session` (fileKey `5FCKdVz7FCYwF4648lm4BA`), then `get_design_context` and `get_screenshot` for the frame (load the figma-design-to-code skill first, as the Figma server requires).
+  3. Build the page and seed data that resembles the frame's content.
+  4. Run the app, screenshot your page at the same viewport (chrome-devtools MCP, 1440 wide for desktop, 375 for mobile) and compare it with the Figma screenshot. Iterate until spacing, typography, colours, radii, icons and copy match. Check the Light, Dark and EN variants where Figma has them.
+- Every screen needs loading (skeleton), empty and error states as drawn on Figma page 17.
+- Pages: `resources/js/pages/<domain>/<name>.tsx`. Use `AppLayout` (merchant) or `AdminLayout` (admin console). Use Wayfinder imports (`@/actions/...`, `@/routes/...`) for URLs; never hard-code paths.
+- Icons: `lucide-react`, the set the Figma file uses.
 
-If the user is not a member, a platform admin with an active impersonation session is let in as `owner`. In `read_only` mode, every non-GET request fails with `IMPERSONATION_READ_ONLY`. Requests to suspended workspaces fail with `WORKSPACE_SUSPENDED`.
+## 7. Queues, events, realtime
 
-### Validation
+- Queues: `webhooks` (Meta ingest), `ai` (reply generation, embeddings), `outbound` (sends to Meta), `media` (downloads, transcription, image processing), `default`.
+- Broadcast events implement `ShouldBroadcast`, with `broadcastAs()` dotted names such as `message.created`, `conversation.updated`, `order.created`. Channels:
+  - `private-workspace.{workspaceId}`: workspace-wide events (new conversation, order, channel status)
+  - `private-conversation.{conversationId}`: messages, typing, notes
+  - `private-user.{userId}`: personal notifications
+  Authorisation lives in `routes/channels.php` (core). Payloads use the same JsonResources.
+- Jobs are idempotent (use unique keys and upserts) and have `tries`/`backoff` set.
 
-Use `@ZBody(schema)`, `@ZQuery(schema)` or `@ZParams(schema)` with schemas from `@ecom/contracts`. A DTO class built with `createZodDto(schema)` also works, through the global `ZodValidationPipe`. Query strings arrive as strings, so contracts use `z.coerce.number()` and `z.stringbool()` for query fields.
+## 8. Secrets and channel tokens
 
-## 4. Tenancy rules (non-negotiable)
+Page, IG and WA tokens are stored with the `encrypted` cast and never appear in a resource, log or exception message.
 
-1. Every tenant table has a `workspace_id uuid not null` column, and every composite index starts with `workspace_id`.
-2. Tenant tables have row-level security: `ENABLE` and `FORCE ROW LEVEL SECURITY`, with the policy `workspace_id = current_setting('app.workspace_id')::uuid`. The table list is `RLS_TABLES` in `packages/db/src/schema/index.ts`, and the policies are in `migrations/0002_rls_policies.sql`.
-3. Every tenant query runs inside `withWorkspace(db, workspaceId, fn)` (in the API, `TenantContext.run(fn)`). It opens a transaction and calls `set_config('app.workspace_id', id, true)`, which acts like `SET LOCAL` and is safe behind PgBouncer. Without it, queries return **zero rows**: RLS fails closed.
-4. Still filter by `workspace_id` explicitly in every query. RLS is the safety net, not the filter.
-5. `withSystem(db, fn)` sets `app.bypass_rls = on` for that transaction. Use it only for platform work that has to cross tenants:
-   - ingest normalization (page id to workspace)
-   - the admin console
-   - usage rollups
-   - the outbox relay
-   - seed
+## 9. Testing and checks (run before you report)
 
-   Every admin-console read or write of tenant data must also write an `audit_logs` row, and impersonation rows are visible to the tenant.
-6. Runtime connections (`DATABASE_URL`) use the non-superuser role `ecom_app` (NOBYPASSRLS). Superusers ignore RLS, so the app must never connect as `postgres`. Migrations and seed use `DATABASE_MIGRATION_URL`.
-7. Tables that are NOT tenant-scoped have no RLS, and code enforces access to them instead:
-   - users, sessions, accounts, verifications
-   - workspaces, members, invitations
-   - platform_admins, impersonation_sessions
-   - webhook_events, data_deletion_requests
-   - model_prices, feature_flags, feature_flag_overrides, tutorials
-8. Workers take the tenant from the job payload. Every job schema has `workspaceId`, except `inbound.event` and `usage.rollup`.
-9. When you add a tenant table:
-   1. Add the Drizzle table with `workspaceId` and FK `onDelete: "cascade"`.
-   2. Run `pnpm db:generate`.
-   3. Create a custom migration with `ENABLE` + `FORCE ROW LEVEL SECURITY` and the `tenant_isolation` policy (copy it from 0002).
-   4. Add the table to `RLS_TABLES`.
-10. A new workspace gets its defaults (ai_settings, the two delivery zones, both playbooks disabled, the order sequence starting at 1000) from `ensureWorkspaceDefaults`. Better Auth's `afterCreateOrganization` hook calls it, so every creation path is covered.
-11. Schema files (`packages/db/src/schema/*`) must not import **runtime** values from other workspace packages, because drizzle-kit loads them unbuilt. Type-only imports are fine.
+- Pest feature tests for every API endpoint and web route you add: happy path, validation, cross-tenant isolation (another workspace's record gives 404) and role denial.
+- Use **your own test database** so parallel agents do not collide: `DB_DATABASE=ecom_test_<domain> php artisan test --filter=<Domain>` (databases `ecom_test_{core,front,inbox,channels,ai,commerce,workspace}` already exist with pgvector).
+- `vendor/bin/pint --dirty` · `pnpm types:check` · `php artisan route:list` (no errors).
+- Do **not** run `pnpm build`; the integrator does that. Do not commit; the integrator commits.
+- Do not stop servers or containers you did not start.
 
-## 5. IDs, time, money, phone numbers
+## 10. Local environment
 
-- **IDs:** UUIDv7 generated by the app (`uuidv7()` from `@ecom/shared/ids`; Drizzle `pk()` does this automatically). External ids (PSID, IGSID, wa_id, mid, page id) are `text`.
-- **Time:** `timestamptz` stored in UTC and serialized as ISO-8601 `Z` strings. The business day is Asia/Dhaka (`dhakaDate()`), and `usage_counters.day` uses it.
-- **Money:** always an integer number of **poisha** (1 BDT = 100 poisha):
-  - DB columns are `*_minor bigint` (Drizzle mode `number`); DTO fields are `*Minor`.
-  - Never use floats.
-  - Currency is BDT only, so there is no currency column.
-  - Display with `formatBDT(minor, locale)`: `৳১,২৫০` in bn, `৳1,250` in en.
-  - Parse user or CSV input with `parseTakaToMinor()`, which accepts Bangla digits, `৳`, `tk` and `টাকা`.
-  - LLM cost is stored as **micro-USD** integers (`cost_usd_micros`).
-- **Phone:** Bangladeshi mobile numbers are normalized to `01XXXXXXXXX`. Use the contracts `BdPhone` schema, which normalizes +880 prefixes and Bangla digits.
-- **Order numbers:** per workspace, starting at 1001. Get the next one with `nextSequenceValue(tx, ws, "order")` inside the tenant transaction.
-
-## 6. i18n and formatting
-
-- The UI is Bangla first, with an English toggle. Locales are `bn` and `en`, and the cookie is `NEXT_LOCALE`.
-- Message files are `apps/web/messages/{locale}/{namespace}.json`, one namespace per feature (`common`, `inbox`, `catalog`, ...). Keys are `camelCase`, nested by screen or component: `inbox.composer.placeholder`.
-- **Error codes:** the UI maps `error.code` to `errors.<CODE>` in the `common` namespace (for example `errors.CHANNEL_WINDOW_CLOSED`). The API `message` is English and developer-facing; never show it raw.
-- **Realtime notifications** carry `titleKey` and `params`. The client renders them in the current UI language.
-- **Digits follow the UI language** (bn: ০-৯, en: 0-9). Use `formatNumber`, `formatBDT`, `formatTime` (`৩:১২ PM`), `formatDate`, `formatRelativeShort` and `formatCountdown` (the 24h window) from `@ecom/shared/format`.
-- **Technical ids stay Latin:** order `#1042` in technical contexts, SKU, page id, phone in inputs. Never pass them through digit localization.
-- Tenant content (product names, AI replies) is stored and shown exactly as written.
-- Number grouping is lakh-style in both languages: `১,২৫,০০০` and `1,25,000`.
-
-## 7. Error format
-
-Every non-2xx response has this shape (`ErrorResponse` in contracts):
-
-```json
-{ "error": { "code": "VALIDATION_FAILED", "message": "Invalid body", "fields": { "items.0.quantity": ["Too small"] }, "requestId": "01J..." } }
-```
-
-- Throw `AppError` from `@ecom/shared` (or `@ecom/shared/errors`): `new AppError("INSUFFICIENT_STOCK", "...", { details })`, `AppError.notFound("Product", id)` and so on. Each code's HTTP status is in `ERROR_HTTP_STATUS`.
-- Codes are fixed in `ErrorCode` (contracts). To add one, add it there and in `ERROR_HTTP_STATUS`.
-- Zod failures become `422 VALIDATION_FAILED` with `fields`. Unknown errors become `500 INTERNAL`; the error is logged and the message hidden.
-- Every response carries an `x-request-id` header, and logs include `requestId`, `userId` and `workspaceId`.
-
-## 8. Queues (BullMQ)
-
-- Queue names, payload schemas and defaults are in `packages/contracts/src/queues.ts`:
-
-  | Queue | Typical producer |
-  |---|---|
-  | `inbound.event` | ingest |
-  | `outbound.send` | API, worker |
-  | `ai.reply` | worker |
-  | `media.rehost` | worker |
-  | `playbook.run` | worker |
-  | `knowledge.embed` | API |
-  | `usage.rollup` | scheduler |
-
-- Names use dots, because BullMQ forbids `:`. The Redis prefix is `${REDIS_PREFIX}:bull`.
-- Producers in the API use `QueueService.add(name, payload, opts)`, which validates against `QUEUE_SCHEMAS`.
-- Idempotency: use deterministic `jobId`s where duplicates are possible. BullMQ 6 rejects custom ids containing `:` (unless they split into exactly 3 parts), so always use `-` separators: `in-${webhookEventId}` (`JOB_IDS.inbound`), `send-${messageId}` (`JOB_IDS.send`), `embed-item-${id}-${updatedAtMs}`, `pb-${workspaceId}-${dedupeKey}`.
-- `ai.reply` is debounced with BullMQ deduplication, never a fixed jobId (finished jobs are kept for an hour and would block later turns). Use `aiReplyJobOptions(conversationId, delayMs)` from `@ecom/contracts`.
-- Outbound messages are written to `messages` (`delivery_status = queued`, unique `idempotency_key`) **before** a job is enqueued. The worker does a compare-and-set to `sending`, then sets `sent` or `failed`. On a timeout it sets `unknown` and does not retry blindly (research/10 §6.5).
-- Priority lanes on `outbound.send`: agent 1, AI 2, playbook 3.
-- Worker roles (`WORKER_ROLES`) map to queues in `WORKER_ROLE_QUEUES`.
-
-## 9. Realtime (Centrifugo)
-
-- Channels (`RT_CHANNELS` in contracts):
-
-  | Channel | Content |
-  |---|---|
-  | `inbox:{workspaceId}` | list-level events, no message bodies |
-  | `conv:{conversationId}` | messages, notes, state, typing |
-  | `user:{userId}` | personal notifications |
-  | `admin:platform` | admin console events |
-
-- Every channel is private. The web gets a connection token from `GET /api/v1/realtime/token` and subscription tokens from `POST /api/v1/realtime/subscribe-token`; the API checks membership or impersonation before signing.
-- Events are `{ type, at, payload }` discriminated unions (`InboxEvent`, `ConversationEvent`, `UserEvent`, `AdminEvent`). Publish with `RealtimeService.publishInbox/publishConversation/publishUser/publishAdmin`.
-- For events tied to a DB write, insert an `outbox_events` row in the **same transaction** (topic `realtime`, destination = channel). The worker `outbox` role relays it. Direct publish is fine for ephemeral events such as typing.
-- Clients must treat events as hints and refetch through REST after a failed recovery (`updated_since`).
-
-## 10. Audit logs
-
-- Write `audit_logs` in the same transaction as the change, through `TenantContext.run`. Use `action` in dot.case (`channel.connected`, `member.role_changed`, `order.status_changed`, `admin.impersonation_started`), plus `targetType`, `targetId`, a redacted `diff`, `ip` and `requestId` from `ReqCtx`.
-- The runtime role cannot UPDATE or DELETE audit_logs; the migrate script revokes it.
-- During impersonation, set `actorType: "platform_admin"` and `impersonationId`.
-
-## 11. Secrets and channel tokens
-
-- Encrypt tokens with `encryptSecret(keyRing, token, channelTokenAad(workspaceId, channelConnectionId))` and store the result in `channel_connections.encrypted_token`. Decrypt with the same AAD. In Nest, inject the key ring as `@Inject(KEY_RING)`.
-- Never log tokens. pino redacts common token, password and cookie paths, but do not rely on that.
-- Verify Meta webhooks over the **raw body** with `verifyMetaSignature(raw, header, [META_APP_SECRET, META_APP_SECRET_PREVIOUS])`, and signed requests with `parseMetaSignedRequest`.
-
-## 12. Environment variables
-
-- Every variable is documented in `/.env.example` and validated in `packages/shared/src/env.ts`. Each app parses only its own subset: `apiEnvSchema`, `ingestEnvSchema`, `workerEnvSchema` or `dbScriptEnvSchema`.
-- Never read `process.env` directly. In the API use `getApiEnv()` or `@Inject(API_ENV)`.
-- To add a variable, add it to the right fragment in `env.ts` **and** to `.env.example` with a comment.
-
-## 13. Logging
-
-- Use the pino logger from `createLogger({ service })` (`@Inject(APP_LOGGER)` in the API).
-- Request, job and workspace context is added automatically through `runWithLogContext` and `setLogContext`.
-- Log objects first, message second: `log.info({ orderId }, "order confirmed")`.
-- Mask PII with `maskPii()`.
-
-## 14. Testing
-
-- Use Vitest (`*.test.ts` next to the code), run with `pnpm test`.
-- Repository code should get "tenant leak" tests: run with workspace A's context and assert that zero rows from workspace B come back.
+- `docker compose up -d`: Postgres :5433 (db `ecom`, user/pass `ecom`), Valkey :6390, Mailpit :1035 (UI :8035), MinIO :9010 (console :9011, bucket `ecom`).
+- App: `http://localhost:8000` (`php artisan serve`), Vite dev server for HMR, Reverb :8085, Horizon at `/horizon`. The integrator keeps one shared dev server running. Do not start a second server on the same ports; if you need your own, use port 80xx with your agent's offset.
+- Seed logins (`php artisan db:seed`): `owner@demo.test` / `password` (workspace "Demo Fashion BD"), `agent@demo.test` / `password`, `admin@ecomaichat.test` / `password` (platform admin).

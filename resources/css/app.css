@@ -1,0 +1,728 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './fonts.css';
+
+@source '../views';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+
+/*
+ * Ecom AI Chat design tokens (Figma file 5FCKdVz7FCYwF4648lm4BA, docs/design/design-system.md).
+ *
+ * 1. Raw CSS variables are named exactly after the Figma variables: `bg/surface` → `--bg-surface`,
+ *    `color/indigo/600` → `--color-indigo-600`, `sidebar/bg` → `--sidebar-bg`.
+ * 2. Semantic variables switch with the `.dark` class (Figma Semantic modes Light/Dark). Put `.dark` on
+ *    any subtree to force the dark mode there (the app sidebar does this, it is always dark).
+ * 3. `@theme inline` maps them to Tailwind utilities using the Figma group as the utility:
+ *      bg/*      → bg-canvas, bg-surface, bg-surface-raised, bg-subtle, bg-muted, bg-hover, bg-inverse, bg-overlay
+ *      text/*    → text-primary, text-secondary, text-tertiary, text-disabled, text-on-brand, text-inverse, text-link
+ *      border/*  → border-default, border-subtle, border-strong, border-focus, border-hover, border-control, border-control-hover
+ *      brand/*, status/*, channel/*, control/*, sidebar/*, nav/* → any colour utility (bg-brand, text-success-text, …)
+ *    See docs/dev/FRONTEND-CORE.md for the full cheat-sheet.
+ * Never use raw hex or Tailwind's default palette in feature code (it is disabled below).
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ */
+/* Primitives (Figma collection "Primitives", mode Value)              */
+/* Hidden from pickers in Figma: do not use these directly in UI.      */
+/* ------------------------------------------------------------------ */
+:root {
+    --color-indigo-50: #eef2ff;
+    --color-indigo-100: #e0e7ff;
+    --color-indigo-200: #c7d2fe;
+    --color-indigo-300: #a5b4fc;
+    --color-indigo-400: #818cf8;
+    --color-indigo-500: #6366f1;
+    --color-indigo-600: #4f46e5;
+    --color-indigo-700: #4338ca;
+    --color-indigo-800: #3730a3;
+    --color-indigo-900: #312e81;
+    --color-indigo-950: #1e1b4b;
+
+    --color-violet-50: #f5f3ff;
+    --color-violet-100: #ede9fe;
+    --color-violet-200: #ddd6fe;
+    --color-violet-300: #c4b5fd;
+    --color-violet-400: #a78bfa;
+    --color-violet-500: #8b5cf6;
+    --color-violet-600: #7c3aed;
+    --color-violet-700: #6d28d9;
+    --color-violet-800: #5b21b6;
+    --color-violet-900: #4c1d95;
+    --color-violet-950: #2e1065;
+
+    --color-slate-50: #f8fafc;
+    --color-slate-100: #f1f5f9;
+    --color-slate-200: #e2e8f0;
+    --color-slate-300: #cbd5e1;
+    --color-slate-400: #94a3b8;
+    --color-slate-450: #8191a6;
+    --color-slate-500: #64748b;
+    --color-slate-550: #5f6f86;
+    --color-slate-600: #475569;
+    --color-slate-700: #334155;
+    --color-slate-800: #1e293b;
+    --color-slate-900: #0f172a;
+    --color-slate-950: #020617;
+
+    --color-emerald-50: #ecfdf5;
+    --color-emerald-100: #d1fae5;
+    --color-emerald-200: #a7f3d0;
+    --color-emerald-300: #6ee7b7;
+    --color-emerald-400: #34d399;
+    --color-emerald-500: #10b981;
+    --color-emerald-600: #059669;
+    --color-emerald-700: #047857;
+    --color-emerald-800: #065f46;
+    --color-emerald-900: #064e3b;
+    --color-emerald-950: #022c22;
+
+    --color-red-50: #fef2f2;
+    --color-red-100: #fee2e2;
+    --color-red-200: #fecaca;
+    --color-red-300: #fca5a5;
+    --color-red-400: #f87171;
+    --color-red-500: #ef4444;
+    --color-red-600: #dc2626;
+    --color-red-700: #b91c1c;
+    --color-red-800: #991b1b;
+    --color-red-900: #7f1d1d;
+    --color-red-950: #450a0a;
+
+    --color-amber-50: #fffbeb;
+    --color-amber-100: #fef3c7;
+    --color-amber-200: #fde68a;
+    --color-amber-300: #fcd34d;
+    --color-amber-400: #fbbf24;
+    --color-amber-500: #f59e0b;
+    --color-amber-600: #d97706;
+    --color-amber-700: #b45309;
+    --color-amber-800: #92400e;
+    --color-amber-900: #78350f;
+    --color-amber-950: #451a03;
+
+    --color-sky-50: #f0f9ff;
+    --color-sky-100: #e0f2fe;
+    --color-sky-200: #bae6fd;
+    --color-sky-300: #7dd3fc;
+    --color-sky-400: #38bdf8;
+    --color-sky-500: #0ea5e9;
+    --color-sky-600: #0284c7;
+    --color-sky-700: #0369a1;
+    --color-sky-800: #075985;
+    --color-sky-900: #0c4a6e;
+    --color-sky-950: #082f49;
+
+    --color-ink-800: #1a2240;
+    --color-ink-900: #121931;
+    --color-ink-950: #0b1020;
+
+    --color-base-white: #ffffff;
+    --color-base-black: #000000;
+    --color-alpha-scrim: rgb(2 6 23 / 0.64);
+    --color-alpha-white-5: rgb(255 255 255 / 0.05);
+    --color-alpha-white-8: rgb(255 255 255 / 0.08);
+    --color-alpha-white-12: rgb(255 255 255 / 0.12);
+    --color-alpha-indigo-500-18: rgb(99 102 241 / 0.18);
+
+    --color-channel-messenger: #0866ff;
+    --color-channel-facebook: #1877f2;
+    --color-channel-instagram: #e1306c;
+    --color-channel-whatsapp: #25d366;
+    --color-channel-tiktok: #010101;
+    --color-channel-tiktok-red: #fe2c55;
+    --color-channel-tiktok-cyan: #25f4ee;
+
+    /* space/* — identical to Tailwind's 4px spacing scale (p-1 = space/4, gap-3 = space/12 …). */
+    --space-0: 0px;
+    --space-2: 2px;
+    --space-4: 4px;
+    --space-8: 8px;
+    --space-12: 12px;
+    --space-16: 16px;
+    --space-20: 20px;
+    --space-24: 24px;
+    --space-32: 32px;
+    --space-40: 40px;
+    --space-48: 48px;
+    --space-56: 56px;
+    --space-64: 64px;
+
+    /* radius/* */
+    --radius-none: 0px;
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-full: 9999px;
+
+    /* Effect styles (Elevation/*, Focus/*). Figma has one value for both modes. */
+    --elevation-xs: 0 1px 2px 0 rgb(15 23 42 / 0.06);
+    --elevation-sm:
+        0 1px 3px 0 rgb(15 23 42 / 0.08), 0 1px 2px -1px rgb(15 23 42 / 0.06);
+    --elevation-md:
+        0 4px 8px -2px rgb(15 23 42 / 0.1), 0 2px 4px -2px rgb(15 23 42 / 0.06);
+    --elevation-lg:
+        0 12px 24px -4px rgb(15 23 42 / 0.14),
+        0 4px 8px -4px rgb(15 23 42 / 0.08);
+    --focus-ring: 0 0 0 3px rgb(99 102 241 / 0.45);
+    --focus-ring-danger: 0 0 0 3px rgb(220 38 38 / 0.35);
+
+    /* AI credit meter fill on the dark sidebar (App Sidebar › Credits card). */
+    --gradient-ai-meter: linear-gradient(
+        90deg,
+        var(--color-indigo-500),
+        var(--color-violet-400)
+    );
+}
+
+/* ------------------------------------------------------------------ */
+/* Semantic — Light (mode 4:1)                                         */
+/* ------------------------------------------------------------------ */
+:root,
+.light {
+    color-scheme: light;
+
+    --bg-canvas: var(--color-slate-50);
+    --bg-surface: var(--color-base-white);
+    --bg-surface-raised: var(--color-base-white);
+    --bg-subtle: var(--color-slate-100);
+    --bg-muted: var(--color-slate-200);
+    --bg-hover: var(--color-slate-100);
+    --bg-inverse: var(--color-slate-900);
+    --bg-overlay: var(--color-alpha-scrim);
+
+    --text-primary: var(--color-slate-900);
+    --text-secondary: var(--color-slate-600);
+    --text-tertiary: var(--color-slate-550);
+    --text-disabled: var(--color-slate-400);
+    --text-on-brand: var(--color-base-white);
+    --text-inverse: var(--color-base-white);
+    --text-link: var(--color-indigo-600);
+
+    --border-default: var(--color-slate-200);
+    --border-subtle: var(--color-slate-100);
+    --border-strong: var(--color-slate-300);
+    --border-focus: var(--color-indigo-500);
+    --border-hover: var(--color-slate-400);
+    --border-control: var(--color-slate-450);
+    --border-control-hover: var(--color-slate-500);
+
+    --brand-primary: var(--color-indigo-600);
+    --brand-primary-hover: var(--color-indigo-700);
+    --brand-primary-pressed: var(--color-indigo-800);
+    --brand-primary-subtle: var(--color-indigo-50);
+    --brand-primary-text: var(--color-indigo-700);
+    --brand-accent: var(--color-violet-600);
+    --brand-accent-subtle: var(--color-violet-50);
+    --brand-accent-text: var(--color-violet-700);
+
+    --status-success: var(--color-emerald-600);
+    --status-success-subtle: var(--color-emerald-50);
+    --status-success-text: var(--color-emerald-700);
+    --status-warning: var(--color-amber-500);
+    --status-warning-subtle: var(--color-amber-50);
+    --status-warning-text: var(--color-amber-800);
+    --status-danger: var(--color-red-600);
+    --status-danger-hover: var(--color-red-700);
+    --status-danger-subtle: var(--color-red-50);
+    --status-danger-text: var(--color-red-700);
+    --status-info: var(--color-sky-600);
+    --status-info-subtle: var(--color-sky-50);
+    --status-info-text: var(--color-sky-700);
+
+    --channel-messenger: var(--color-channel-messenger);
+    --channel-facebook: var(--color-channel-facebook);
+    --channel-instagram: var(--color-channel-instagram);
+    --channel-whatsapp: var(--color-channel-whatsapp);
+    --channel-tiktok: var(--color-channel-tiktok);
+    --channel-tiktok-red: var(--color-channel-tiktok-red);
+    --channel-tiktok-cyan: var(--color-channel-tiktok-cyan);
+
+    --control-track-off: var(--color-slate-300);
+    --control-knob: var(--color-base-white);
+
+    /* sidebar/* are dark in both modes. */
+    --sidebar-bg: var(--color-ink-950);
+    --sidebar-bg-elevated: var(--color-ink-900);
+    --sidebar-border: var(--color-alpha-white-8);
+    --sidebar-section-label: var(--color-slate-550);
+
+    --nav-item-hover: var(--color-slate-100);
+    --nav-item-active: var(--color-indigo-50);
+    --nav-accent: var(--color-indigo-600);
+    --nav-text-active: var(--color-indigo-700);
+    --nav-count-bg: var(--color-slate-200);
+}
+
+/* ------------------------------------------------------------------ */
+/* Semantic — Dark (mode 4:2)                                          */
+/* ------------------------------------------------------------------ */
+.dark {
+    color-scheme: dark;
+
+    --bg-canvas: var(--color-slate-950);
+    --bg-surface: var(--color-slate-900);
+    --bg-surface-raised: var(--color-slate-800);
+    --bg-subtle: var(--color-slate-800);
+    --bg-muted: var(--color-slate-700);
+    --bg-hover: var(--color-slate-800);
+    --bg-inverse: var(--color-slate-50);
+    --bg-overlay: var(--color-alpha-scrim);
+
+    --text-primary: var(--color-slate-50);
+    --text-secondary: var(--color-slate-300);
+    --text-tertiary: var(--color-slate-400);
+    --text-disabled: var(--color-slate-600);
+    --text-on-brand: var(--color-base-white);
+    --text-inverse: var(--color-slate-900);
+    --text-link: var(--color-indigo-300);
+
+    --border-default: var(--color-slate-700);
+    --border-subtle: var(--color-slate-800);
+    --border-strong: var(--color-slate-600);
+    --border-focus: var(--color-indigo-400);
+    --border-hover: var(--color-slate-500);
+    --border-control: var(--color-slate-500);
+    --border-control-hover: var(--color-slate-400);
+
+    --brand-primary: var(--color-indigo-600);
+    --brand-primary-hover: var(--color-indigo-700);
+    --brand-primary-pressed: var(--color-indigo-800);
+    --brand-primary-subtle: var(--color-indigo-950);
+    --brand-primary-text: var(--color-indigo-300);
+    --brand-accent: var(--color-violet-400);
+    --brand-accent-subtle: var(--color-violet-950);
+    --brand-accent-text: var(--color-violet-300);
+
+    --status-success: var(--color-emerald-500);
+    --status-success-subtle: var(--color-emerald-950);
+    --status-success-text: var(--color-emerald-300);
+    --status-warning: var(--color-amber-400);
+    --status-warning-subtle: var(--color-amber-950);
+    --status-warning-text: var(--color-amber-300);
+    --status-danger: var(--color-red-600);
+    --status-danger-hover: var(--color-red-700);
+    --status-danger-subtle: var(--color-red-950);
+    --status-danger-text: var(--color-red-300);
+    --status-info: var(--color-sky-500);
+    --status-info-subtle: var(--color-sky-950);
+    --status-info-text: var(--color-sky-300);
+
+    --channel-tiktok: var(--color-slate-50);
+
+    --control-track-off: var(--color-slate-600);
+    --control-knob: var(--color-base-white);
+
+    --sidebar-section-label: var(--color-slate-450);
+
+    --nav-item-hover: var(--color-alpha-white-5);
+    --nav-item-active: var(--color-alpha-indigo-500-18);
+    --nav-accent: var(--color-indigo-400);
+    --nav-text-active: var(--color-base-white);
+    --nav-count-bg: var(--color-alpha-white-12);
+}
+
+/* ------------------------------------------------------------------ */
+/* Tailwind theme                                                      */
+/* ------------------------------------------------------------------ */
+@theme {
+    /* Disable Tailwind's default palette: only Figma tokens are allowed. */
+    --color-*: initial;
+    --text-*: initial;
+    --shadow-*: initial;
+    --radius-*: initial;
+
+    --color-transparent: transparent;
+    --color-current: currentColor;
+    --color-white: var(--color-base-white);
+    --color-black: var(--color-base-black);
+
+    /* Typography (EN line-heights; html[lang="bn"] overrides below). */
+    --font-sans:
+        'Inter Variable', 'Noto Sans Bengali Variable', ui-sans-serif,
+        system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+    --font-bengali:
+        'Noto Sans Bengali Variable', 'Inter Variable', ui-sans-serif,
+        system-ui, sans-serif;
+    --font-mono:
+        'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    /* Figma text styles → `text-<style>` sets size, line-height, weight and tracking. */
+    --text-display: 36px;
+    --text-display--line-height: 44px;
+    --text-display--font-weight: 700;
+    --text-display--letter-spacing: -0.02em;
+    --text-h1: 30px;
+    --text-h1--line-height: 38px;
+    --text-h1--font-weight: 600;
+    --text-h1--letter-spacing: -0.015em;
+    --text-h2: 24px;
+    --text-h2--line-height: 32px;
+    --text-h2--font-weight: 600;
+    --text-h2--letter-spacing: -0.01em;
+    --text-h3: 20px;
+    --text-h3--line-height: 28px;
+    --text-h3--font-weight: 600;
+    --text-h3--letter-spacing: -0.005em;
+    --text-h4: 18px;
+    --text-h4--line-height: 26px;
+    --text-h4--font-weight: 600;
+    --text-title: 16px;
+    --text-title--line-height: 24px;
+    --text-title--font-weight: 600;
+    --text-body-lg: 16px;
+    --text-body-lg--line-height: 24px;
+    --text-body-lg--font-weight: 400;
+    --text-body: 14px;
+    --text-body--line-height: 20px;
+    --text-body--font-weight: 400;
+    --text-body-sm: 13px;
+    --text-body-sm--line-height: 18px;
+    --text-body-sm--font-weight: 400;
+    --text-label-lg: 14px;
+    --text-label-lg--line-height: 20px;
+    --text-label-lg--font-weight: 500;
+    --text-label: 13px;
+    --text-label--line-height: 16px;
+    --text-label--font-weight: 500;
+    --text-label-sm: 12px;
+    --text-label-sm--line-height: 16px;
+    --text-label-sm--font-weight: 500;
+    --text-caption: 12px;
+    --text-caption--line-height: 16px;
+    --text-caption--font-weight: 400;
+    --text-overline: 11px;
+    --text-overline--line-height: 16px;
+    --text-overline--font-weight: 600;
+    --text-overline--letter-spacing: 0.06em;
+
+    /* Plain sizes (size + the Figma line-height for that size, no weight). */
+    --text-11: 11px;
+    --text-11--line-height: 16px;
+    --text-xs: 12px;
+    --text-xs--line-height: 16px;
+    --text-13: 13px;
+    --text-13--line-height: 18px;
+    --text-sm: 14px;
+    --text-sm--line-height: 20px;
+    --text-base: 16px;
+    --text-base--line-height: 24px;
+    --text-lg: 18px;
+    --text-lg--line-height: 26px;
+    --text-xl: 20px;
+    --text-xl--line-height: 28px;
+    --text-2xl: 24px;
+    --text-2xl--line-height: 32px;
+    --text-3xl: 30px;
+    --text-3xl--line-height: 38px;
+    --text-4xl: 36px;
+    --text-4xl--line-height: 44px;
+    --text-5xl: 48px;
+    --text-5xl--line-height: 56px;
+
+    --radius-none: 0px;
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-full: 9999px;
+
+    --animate-fade-in: fade-in 160ms ease-out;
+    --animate-scale-in: scale-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+    --animate-slide-up: slide-up 240ms cubic-bezier(0.16, 1, 0.3, 1);
+    --animate-shimmer: shimmer 1.6s linear infinite;
+    --animate-pulse-soft: pulse-soft 2s ease-in-out infinite;
+
+    @keyframes fade-in {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+    @keyframes scale-in {
+        from {
+            opacity: 0;
+            transform: scale(0.97) translateY(2px);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+    }
+    @keyframes slide-up {
+        from {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    @keyframes shimmer {
+        from {
+            background-position: -200% 0;
+        }
+        to {
+            background-position: 200% 0;
+        }
+    }
+    @keyframes pulse-soft {
+        0%,
+        100% {
+            opacity: 1;
+        }
+        50% {
+            opacity: 0.55;
+        }
+    }
+}
+
+@theme inline {
+    /* bg/* → bg-<name> */
+    --background-color-canvas: var(--bg-canvas);
+    --background-color-surface: var(--bg-surface);
+    --background-color-surface-raised: var(--bg-surface-raised);
+    --background-color-subtle: var(--bg-subtle);
+    --background-color-muted: var(--bg-muted);
+    --background-color-hover: var(--bg-hover);
+    --background-color-inverse: var(--bg-inverse);
+    --background-color-overlay: var(--bg-overlay);
+
+    /* text/* → text-<name> */
+    --text-color-primary: var(--text-primary);
+    --text-color-secondary: var(--text-secondary);
+    --text-color-tertiary: var(--text-tertiary);
+    --text-color-disabled: var(--text-disabled);
+    --text-color-on-brand: var(--text-on-brand);
+    --text-color-inverse: var(--text-inverse);
+    --text-color-link: var(--text-link);
+    --text-color-sidebar-label: var(--sidebar-section-label);
+
+    /* border/* → border-<name> (also divide-<name>) */
+    --border-color-default: var(--border-default);
+    --border-color-subtle: var(--border-subtle);
+    --border-color-strong: var(--border-strong);
+    --border-color-focus: var(--border-focus);
+    --border-color-hover: var(--border-hover);
+    --border-color-control: var(--border-control);
+    --border-color-control-hover: var(--border-control-hover);
+    --border-color-sidebar: var(--sidebar-border);
+
+    /* Placeholder colour for inputs. */
+    --placeholder-color-tertiary: var(--text-tertiary);
+
+    /* Ring/outline focus colour. */
+    --ring-color-focus: var(--border-focus);
+    --ring-color-surface: var(--bg-surface);
+    --ring-color-sidebar: var(--sidebar-bg);
+    --outline-color-focus: var(--border-focus);
+
+    /* brand/*, status/*, channel/*, control/*, sidebar/*, nav/* → every colour utility. */
+    --color-brand: var(--brand-primary);
+    --color-brand-hover: var(--brand-primary-hover);
+    --color-brand-pressed: var(--brand-primary-pressed);
+    --color-brand-subtle: var(--brand-primary-subtle);
+    --color-brand-text: var(--brand-primary-text);
+    --color-accent: var(--brand-accent);
+    --color-accent-subtle: var(--brand-accent-subtle);
+    --color-accent-text: var(--brand-accent-text);
+
+    --color-success: var(--status-success);
+    --color-success-subtle: var(--status-success-subtle);
+    --color-success-text: var(--status-success-text);
+    --color-warning: var(--status-warning);
+    --color-warning-subtle: var(--status-warning-subtle);
+    --color-warning-text: var(--status-warning-text);
+    --color-danger: var(--status-danger);
+    --color-danger-hover: var(--status-danger-hover);
+    --color-danger-subtle: var(--status-danger-subtle);
+    --color-danger-text: var(--status-danger-text);
+    --color-info: var(--status-info);
+    --color-info-subtle: var(--status-info-subtle);
+    --color-info-text: var(--status-info-text);
+
+    --color-channel-messenger: var(--channel-messenger);
+    --color-channel-facebook: var(--channel-facebook);
+    --color-channel-instagram: var(--channel-instagram);
+    --color-channel-whatsapp: var(--channel-whatsapp);
+    --color-channel-tiktok: var(--channel-tiktok);
+    --color-channel-tiktok-red: var(--channel-tiktok-red);
+    --color-channel-tiktok-cyan: var(--channel-tiktok-cyan);
+
+    --color-track-off: var(--control-track-off);
+    --color-knob: var(--control-knob);
+
+    --color-sidebar: var(--sidebar-bg);
+    --color-sidebar-elevated: var(--sidebar-bg-elevated);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-label: var(--sidebar-section-label);
+    --color-nav-hover: var(--nav-item-hover);
+    --color-nav-active: var(--nav-item-active);
+    --color-nav-accent: var(--nav-accent);
+    --color-nav-text-active: var(--nav-text-active);
+    --color-nav-count: var(--nav-count-bg);
+
+    /* Text-coloured fills for icons/dots (bg-primary is intentionally absent: use bg-brand). */
+    --color-fg-primary: var(--text-primary);
+    --color-fg-secondary: var(--text-secondary);
+    --color-fg-tertiary: var(--text-tertiary);
+    --color-fg-disabled: var(--text-disabled);
+
+    --shadow-xs: var(--elevation-xs);
+    --shadow-sm: var(--elevation-sm);
+    --shadow-md: var(--elevation-md);
+    --shadow-lg: var(--elevation-lg);
+    --shadow-focus: var(--focus-ring);
+    --shadow-focus-danger: var(--focus-ring-danger);
+}
+
+/* Bangla text styles: Noto Sans Bengali, taller line-heights, no negative tracking (Figma BN/*). */
+html[lang='bn'] {
+    --font-sans:
+        'Noto Sans Bengali Variable', 'Inter Variable', ui-sans-serif,
+        system-ui, sans-serif;
+
+    --text-display--line-height: 60px;
+    --text-display--letter-spacing: 0;
+    --text-h1--line-height: 50px;
+    --text-h1--letter-spacing: 0;
+    --text-h2--line-height: 40px;
+    --text-h2--letter-spacing: 0;
+    --text-h3--line-height: 34px;
+    --text-h3--letter-spacing: 0;
+    --text-h4--line-height: 30px;
+    --text-title--line-height: 26px;
+    --text-body-lg--line-height: 26px;
+    --text-body--line-height: 24px;
+    --text-body-sm--line-height: 22px;
+    --text-label-lg--line-height: 24px;
+    --text-label--line-height: 22px;
+    --text-label-sm--line-height: 20px;
+    --text-caption--line-height: 20px;
+    --text-overline--line-height: 18px;
+    --text-overline--letter-spacing: 0;
+
+    --text-11--line-height: 18px;
+    --text-xs--line-height: 20px;
+    --text-13--line-height: 22px;
+    --text-sm--line-height: 24px;
+    --text-base--line-height: 26px;
+    --text-lg--line-height: 30px;
+    --text-xl--line-height: 34px;
+    --text-2xl--line-height: 40px;
+    --text-3xl--line-height: 50px;
+    --text-4xl--line-height: 60px;
+    --text-5xl--line-height: 68px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--border-default);
+    }
+
+    html {
+        -webkit-text-size-adjust: 100%;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        background-color: var(--bg-canvas);
+    }
+
+    body {
+        background-color: var(--bg-canvas);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        font-size: 14px;
+        line-height: var(--text-body--line-height);
+        min-height: 100dvh;
+    }
+
+    ::selection {
+        background-color: rgb(99 102 241 / 0.22);
+    }
+
+    :focus-visible {
+        outline: none;
+    }
+
+    button:not(:disabled),
+    [role='button']:not([aria-disabled='true']) {
+        cursor: pointer;
+    }
+
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--border-strong) transparent;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+            animation-duration: 1ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 1ms !important;
+        }
+    }
+}
+
+/* EN/Overline is uppercase; BN/Overline is not (Bangla has no case). */
+@utility text-overline-case {
+    text-transform: uppercase;
+    html[lang='bn'] & {
+        text-transform: none;
+    }
+}
+
+/* EN/Mono for IDs, phones, order numbers (always Latin). */
+@utility font-mono-id {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+@utility tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+@utility focus-ring {
+    &:focus-visible {
+        box-shadow: var(--focus-ring);
+        outline: none;
+    }
+}
+
+@utility skeleton-shimmer {
+    background: linear-gradient(
+        90deg,
+        var(--bg-muted) 0%,
+        var(--bg-subtle) 50%,
+        var(--bg-muted) 100%
+    );
+    background-size: 200% 100%;
+    animation: var(--animate-shimmer);
+}
+
+@utility scrollbar-none {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+@utility bg-ai-meter {
+    background-image: var(--gradient-ai-meter);
+}
