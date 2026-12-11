@@ -111,7 +111,7 @@ export default function ChannelsIndex({
     return (
         <>
             <Head title={t('channels.title')} />
-            <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-6 sm:px-8">
+            <div className="flex w-full flex-col gap-6 px-4 py-6 sm:px-8">
                 <PageHeader
                     title={t('channels.title')}
                     description={t('channels.subtitle')}

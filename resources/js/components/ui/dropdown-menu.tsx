@@ -36,6 +36,8 @@ export function DropdownMenuItem({
     destructive,
     variant,
     shortcut,
+    asChild,
+    children,
     ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
     inset?: boolean;
@@ -54,10 +56,18 @@ export function DropdownMenuItem({
                 inset && 'ps-8',
                 className,
             )}
+            asChild={asChild}
             {...props}
         >
-            {props.children}
-            {shortcut ? <span className="ms-auto font-mono text-[12px] text-tertiary">{shortcut}</span> : null}
+            {/* asChild: Radix Slot needs exactly one element child, so the shortcut can't be appended. */}
+            {asChild ? (
+                children
+            ) : (
+                <>
+                    {children}
+                    {shortcut ? <span className="ms-auto font-mono text-[12px] text-tertiary">{shortcut}</span> : null}
+                </>
+            )}
         </DropdownMenuPrimitive.Item>
     );
 }
