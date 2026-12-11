@@ -135,6 +135,7 @@ approve every deploy.
 
 | Variable | Example | Used for |
 |---|---|---|
+| `DEPLOY_ENABLED` | `true` | **Turns deploys on.** Until it is `true`, pushes to `main` run CI and push images but skip the VPS deploy. Set it last, after the secrets above. |
 | `APP_DOMAIN` | `app.ecomaichat.com` | Link shown on the deployment |
 | `APP_NAME` | `Ecom AI Chat` | Name baked into the browser bundle |
 | `IMAGE_PLATFORMS` | `linux/amd64` | Target CPU architecture |
