@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Web\Workspace\Admin;
 
-use App\Enums\PlatformRole;
 use App\Http\Requests\Workspace\Admin\StartImpersonationRequest;
 use App\Http\Resources\Workspace\Admin\AuditLogResource;
 use App\Http\Resources\Workspace\Admin\ImpersonationSessionResource;
@@ -14,6 +13,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Workspace\AdminStats;
 use App\Services\Workspace\Impersonation;
+use App\Support\Platform\AdminAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -91,14 +91,14 @@ class ImpersonationController extends AdminController
             ->with('toast', __('admin.impersonation.ended'));
     }
 
-    /** End any session (own sessions, or any as super admin). */
+    /** End any session (own sessions, or any with `approve` on impersonation, i.e. Super Admin). */
     public function end(Request $request, ImpersonationSession $session): RedirectResponse
     {
         /** @var User $admin */
         $admin = $request->user();
 
         abort_unless(
-            $session->admin_user_id === $admin->id || $admin->platformAdmin()->first()?->role === PlatformRole::SuperAdmin,
+            $session->admin_user_id === $admin->id || AdminAccess::canApprove($admin, 'impersonation'),
             403,
         );
 

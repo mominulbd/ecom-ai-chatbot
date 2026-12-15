@@ -50,6 +50,9 @@ class DatabaseSeeder extends Seeder
         }
 
         $this->runDomainSeeders($workspace);
+
+        // Platform data (no tenant scope): the admin console's starter golden eval set.
+        $this->call(EvalSetSeeder::class);
     }
 
     private function user(string $email, string $name, string $locale, bool $platformAdmin = false): User

@@ -6,6 +6,7 @@ namespace App\Http\Resources\Workspace\Admin;
 
 use App\Enums\ChannelStatus;
 use App\Models\Channel;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -45,6 +46,19 @@ class ChannelHealthResource extends JsonResource
             'last_error' => $this->last_error,
             'last_error_at' => $this->last_error_at?->toIso8601String(),
             'error_rate_24h' => $sent + $failed > 0 ? round($failed / ($sent + $failed) * 100, 1) : null,
+            // Channel actions (admin console): parent id (WABA), live-check details, WhatsApp quality, last support nudge.
+            'external_parent_id' => $this->external_parent_id,
+            'issue' => $this->health['issue'] ?? null,
+            'checked_at' => $this->health['checked_at'] ?? null,
+            'checks' => array_values((array) ($this->health['checks'] ?? [])),
+            'quality_rating' => $this->settings['quality_rating'] ?? null,
+            'messaging_tier' => $this->settings['messaging_tier'] ?? null,
+            'comments_enabled' => (bool) ($this->settings['comments_enabled'] ?? true),
+            'last_notified_at' => $this->when(
+                array_key_exists('last_notified_at', $this->resource->getAttributes()),
+                fn () => $this->resource->getAttribute('last_notified_at') === null ? null
+                    : Carbon::parse((string) $this->resource->getAttribute('last_notified_at'))->toIso8601String(),
+            ),
             'workspace' => $this->whenLoaded('workspace', fn () => $this->workspace === null ? null : [
                 'id' => $this->workspace->id,
                 'name' => $this->workspace->name,

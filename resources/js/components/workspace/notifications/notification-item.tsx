@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import type { LucideIcon } from 'lucide-react';
 import {
     Bell,
+    MessageSquare,
     ShoppingBag,
     TriangleAlert,
     UserPlus,
@@ -27,6 +28,12 @@ const KIND: Record<
         icon: TriangleAlert,
         tone: 'bg-danger-subtle text-danger-text',
         action: 'reconnect',
+    },
+    // WhatsApp onboarding slot reserved / waitlist update (Admin → WhatsApp slots).
+    whatsapp_slot: {
+        icon: MessageSquare,
+        tone: 'bg-success-subtle text-success-text',
+        action: 'connect',
     },
     invite_accepted: {
         icon: UserPlus,

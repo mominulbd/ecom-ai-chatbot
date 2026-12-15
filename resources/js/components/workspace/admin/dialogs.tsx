@@ -19,6 +19,7 @@ import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Textarea } from '@/components/ui/textarea';
+import { useAdminAccess } from '@/hooks/use-admin-access';
 import { cn } from '@/lib/utils';
 import { start as startImpersonation } from '@/routes/admin/impersonation';
 import { num, time } from './format';
@@ -38,6 +39,8 @@ export function ImpersonateDialog({
         mode: 'read_only' | 'write';
         duration_min: number;
     }>({ reason: '', ticket_ref: '', mode: 'read_only', duration_min: 30 });
+    // Write sessions need approve on impersonation (Super Admin); the server rejects them otherwise.
+    const canWrite = useAdminAccess().canApprove('impersonation');
     const endsAt = new Date(
         Date.now() + form.data.duration_min * 60_000,
     ).toISOString();
@@ -120,12 +123,16 @@ export function ImpersonateDialog({
                                     ] as const
                                 ).map((m) => {
                                     const active = form.data.mode === m.value;
+                                    const disabled =
+                                        m.value === 'write' && !canWrite;
 
                                     return (
                                         <label
                                             key={m.value}
                                             className={cn(
                                                 'flex cursor-pointer flex-col gap-1 rounded-md border p-3 transition-colors has-[:focus-visible]:shadow-focus',
+                                                disabled &&
+                                                    'cursor-not-allowed opacity-50',
                                                 active
                                                     ? 'border-focus bg-brand-subtle'
                                                     : 'border-default bg-surface hover:bg-hover',
@@ -136,6 +143,7 @@ export function ImpersonateDialog({
                                                 name="mode"
                                                 value={m.value}
                                                 checked={active}
+                                                disabled={disabled}
                                                 onChange={() =>
                                                     form.setData(
                                                         'mode',

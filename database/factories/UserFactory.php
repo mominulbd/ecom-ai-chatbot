@@ -10,6 +10,7 @@ use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
 
 /**
  * @extends Factory<User>
@@ -36,9 +37,15 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
             'locale' => 'bn',
             'is_platform_admin' => false,
-            'two_factor_secret' => null,
-            'two_factor_recovery_codes' => null,
-            'two_factor_confirmed_at' => null,
+            // Platform admins must have 2FA (EnsureAdminSecurity), so an admin gets confirmed 2FA by default,
+            // including `create(['is_platform_admin' => true])`. Pass these as null to build an admin without 2FA.
+            'two_factor_secret' => fn (array $attributes) => (bool) ($attributes['is_platform_admin'] ?? false)
+                ? encrypt(app(TwoFactorAuthenticationProvider::class)->generateSecretKey())
+                : null,
+            'two_factor_recovery_codes' => fn (array $attributes) => (bool) ($attributes['is_platform_admin'] ?? false)
+                ? encrypt((string) json_encode(['recovery-code-1', 'recovery-code-2']))
+                : null,
+            'two_factor_confirmed_at' => fn (array $attributes) => (bool) ($attributes['is_platform_admin'] ?? false) ? now() : null,
         ];
     }
 
@@ -65,11 +72,23 @@ class UserFactory extends Factory
     }
 
     /**
-     * A platform (operator) admin.
+     * A platform (operator) admin, with confirmed 2FA (see definition()).
      */
     public function platformAdmin(): static
     {
         return $this->state(fn (array $attributes) => ['is_platform_admin' => true]);
+    }
+
+    /**
+     * Remove two-factor authentication (e.g. a platform admin who has not set up 2FA yet).
+     */
+    public function withoutTwoFactor(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+        ]);
     }
 
     /**

@@ -44,6 +44,12 @@ return [
         'allowed_client_ids' => array_values(array_filter(explode(',', (string) env('GOOGLE_ALLOWED_CLIENT_IDS', '')))),
     ],
 
+    // WhatsApp onboarding slots: Meta's Embedded Signup cap per rolling 7 days (10, or 200 after Access
+    // Verification). Admin → Platform settings key `whatsapp.onboarding_cap` overrides it.
+    'whatsapp' => [
+        'onboarding_cap' => (int) env('WHATSAPP_ONBOARDING_CAP', 10),
+    ],
+
     // Meta platform (Messenger, Facebook comments, Instagram Login, WhatsApp Cloud API). Channels domain.
     'meta' => [
         'app_id' => env('META_APP_ID'),

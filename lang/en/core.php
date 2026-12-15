@@ -137,6 +137,8 @@ return [
         'impersonating' => 'You are viewing',
         'impersonating_as' => 'as support — read-only',
         'stop_impersonating' => 'End session',
+        'incident_label' => 'Service notice',
+        'incident_since' => 'since :time',
     ],
 
     'settings' => [

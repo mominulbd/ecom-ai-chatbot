@@ -33,6 +33,7 @@ import {
     StatCard,
     setFilter,
 } from '@/components/workspace/admin/ui';
+import { useAdminAccess } from '@/hooks/use-admin-access';
 import { batch } from '@/routes/admin/webhooks';
 
 type WebhookEvent = {
@@ -84,6 +85,7 @@ export default function AdminWebhooks({
 }: Props) {
     const ids = dlq.data.map((e) => e.id);
     const selection = useRowSelection(ids);
+    const canReplay = useAdminAccess().canEdit('webhooks');
     const send = (action: 'replay' | 'discard') =>
         router.post(
             batch().url,
@@ -185,25 +187,27 @@ export default function AdminWebhooks({
             <Panel
                 title={`Dead-letter queue · ${num(dlq.meta.total)} events`}
                 action={
-                    <>
-                        <Button
-                            size="sm"
-                            variant="secondary"
-                            leadingIcon={<Trash2 />}
-                            disabled={!selection.count}
-                            onClick={() => send('discard')}
-                        >
-                            Discard
-                        </Button>
-                        <Button
-                            size="sm"
-                            leadingIcon={<RotateCcw />}
-                            disabled={!selection.count}
-                            onClick={() => send('replay')}
-                        >
-                            Replay selected
-                        </Button>
-                    </>
+                    canReplay ? (
+                        <>
+                            <Button
+                                size="sm"
+                                variant="secondary"
+                                leadingIcon={<Trash2 />}
+                                disabled={!selection.count}
+                                onClick={() => send('discard')}
+                            >
+                                Discard
+                            </Button>
+                            <Button
+                                size="sm"
+                                leadingIcon={<RotateCcw />}
+                                disabled={!selection.count}
+                                onClick={() => send('replay')}
+                            >
+                                Replay selected
+                            </Button>
+                        </>
+                    ) : undefined
                 }
             >
                 {dlq.data.length === 0 ? (

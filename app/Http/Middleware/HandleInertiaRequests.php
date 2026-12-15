@@ -10,12 +10,14 @@ use App\Http\Resources\Core\WorkspaceResource;
 use App\Models\User;
 use App\Services\Billing\Entitlements;
 use App\Services\Billing\UsageProp;
+use App\Services\Platform\Incident;
 use App\Services\Workspace\Impersonation;
 use App\Services\Workspace\NotificationCounter;
 use App\Support\Features;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Throwable;
 
 /**
  * Shared Inertia props (all lazy, resolved after the `workspace` middleware ran):
@@ -29,6 +31,8 @@ use Inertia\Middleware;
  *   reverb           { key, host, port, scheme }          — Laravel Echo config
  *   counters         { notifications?: int, ... }         — sidebar/bell counters (domains append keys)
  *   impersonation    { workspace_name, ticket?, ends_at?, stop_url? } | null — support view banner
+ *   platform_incident { id, code, severity, title, message, ... } | null — active platform incident banner
+ *                    (Admin → System health; tenant pages only, cached 30 s)
  */
 class HandleInertiaRequests extends Middleware
 {
@@ -78,12 +82,32 @@ class HandleInertiaRequests extends Middleware
                     : []),
             ], fn ($value): bool => $value !== null),
             'impersonation' => fn (): ?array => Impersonation::sharedProp($request),
+            'platform_incident' => fn (): ?array => self::platformIncident($request),
             // Billing domain: AI-reply usage for the top-bar usage chip (+ plan/pass for the sidebar plan chip). Cached 30 s.
             'usage' => fn (): ?array => CurrentWorkspace::check() && class_exists(Entitlements::class)
                 ? UsageProp::forWorkspace(CurrentWorkspace::get())
                 : null,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    /**
+     * Active platform incident banner for tenant pages (null on admin pages, when there is no incident,
+     * the banner toggle is off, or the incidents table is not there yet).
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function platformIncident(Request $request): ?array
+    {
+        if ($request->is('admin', 'admin/*') || ! $request->user() instanceof User) {
+            return null;
+        }
+
+        try {
+            return Incident::banner(app()->getLocale());
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**

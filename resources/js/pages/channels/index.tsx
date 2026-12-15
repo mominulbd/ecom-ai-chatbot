@@ -92,7 +92,14 @@ export default function ChannelsIndex({
     const [reconnecting, setReconnecting] = React.useState<Channel | null>(
         null,
     );
-    const [waOpen, setWaOpen] = React.useState(false);
+    // `?connect=whatsapp` (WhatsApp slot notifications) opens the WhatsApp connect dialog.
+    const [waOpen, setWaOpen] = React.useState(
+        () =>
+            typeof window !== 'undefined' &&
+            new URLSearchParams(window.location.search).get('connect') ===
+                'whatsapp',
+    );
+    const [waReconnect, setWaReconnect] = React.useState(false);
     const addRef = React.useRef<HTMLElement>(null);
     const selected = channels.find((c) => c.id === selectedId) ?? null;
     const broken = channels.filter((c) => c.health.state === 'broken');
@@ -496,12 +503,21 @@ export default function ChannelsIndex({
             <ReconnectDialog
                 channel={reconnecting}
                 onOpenChange={(o) => !o && setReconnecting(null)}
-                onWhatsapp={() => setWaOpen(true)}
+                onWhatsapp={() => {
+                    setWaReconnect(true);
+                    setWaOpen(true);
+                }}
             />
             <WhatsappSignupDialog
                 open={waOpen}
-                onOpenChange={setWaOpen}
+                onOpenChange={(o) => {
+                    setWaOpen(o);
+                    if (!o) {
+                        setWaReconnect(false);
+                    }
+                }}
                 meta={meta}
+                reconnect={waReconnect}
             />
         </>
     );

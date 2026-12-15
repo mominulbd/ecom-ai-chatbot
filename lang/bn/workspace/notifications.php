@@ -49,6 +49,7 @@ return [
     'actions' => [
         'open_chat' => 'চ্যাট খুলুন',
         'reconnect' => 'আবার কানেক্ট',
+        'connect' => 'কানেক্ট করুন',
     ],
     'new_badge' => ':count নতুন',
     'mark_read' => 'পড়া হয়েছে',

@@ -8,6 +8,7 @@ use App\Enums\Billing\BillingCycle;
 use App\Exceptions\DomainException;
 use App\Models\Coupon;
 use App\Models\Plan;
+use App\Support\Platform\PlatformSetting;
 
 /**
  * Prices a checkout (VAT inclusive) and splits VAT for invoices.
@@ -73,13 +74,36 @@ final class Pricing
     }
 
     /**
+     * VAT rate in basis points: Admin → Platform settings `vat.rate_percent`, else config('billing.vat_rate_bp').
+     */
+    public static function vatRateBp(): int
+    {
+        $percent = PlatformSetting::get('vat.rate_percent', (int) config('billing.vat_rate_bp', 1500) / 100);
+
+        return (int) round((float) $percent * 100);
+    }
+
+    /**
+     * Seller block printed on invoices, with the BIN from Admin → Platform settings (`invoice.seller_bin`).
+     *
+     * @return array<string, mixed>
+     */
+    public static function seller(): array
+    {
+        $seller = (array) config('billing.seller');
+        $seller['bin'] = PlatformSetting::get('invoice.seller_bin', $seller['bin'] ?? null);
+
+        return $seller;
+    }
+
+    /**
      * VAT-inclusive total → [excl. VAT, VAT].
      *
      * @return array{0: int, 1: int}
      */
     public static function splitVat(int $totalMinor, ?int $rateBp = null): array
     {
-        $rate = $rateBp ?? (int) config('billing.vat_rate_bp', 1500);
+        $rate = $rateBp ?? self::vatRateBp();
         $subtotal = (int) round($totalMinor * 10000 / (10000 + $rate));
 
         return [$subtotal, $totalMinor - $subtotal];

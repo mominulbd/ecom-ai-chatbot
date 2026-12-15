@@ -49,6 +49,7 @@ return [
     'actions' => [
         'open_chat' => 'Open chat',
         'reconnect' => 'Reconnect',
+        'connect' => 'Connect',
     ],
     'new_badge' => ':count new',
     'mark_read' => 'Mark as read',

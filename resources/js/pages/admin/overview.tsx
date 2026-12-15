@@ -1,6 +1,7 @@
-import { Head, Link } from '@inertiajs/react';
+import { Deferred, Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle,
+    ArrowRight,
     Building2,
     MessageCircle,
     Radio,
@@ -11,14 +12,18 @@ import {
 } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import { KpiCard } from '@/components/ui/kpi-card';
 import { PageHeader } from '@/components/ui/page-header';
+import { Progress } from '@/components/ui/progress';
+import { Skeleton } from '@/components/ui/skeleton';
 import {
     bdtFromUsd,
     date,
     num,
     planName,
     relative,
+    time,
     usd,
 } from '@/components/workspace/admin/format';
 import type {
@@ -27,12 +32,16 @@ import type {
     Health,
 } from '@/components/workspace/admin/types';
 import { BarChart, HealthChip, Panel } from '@/components/workspace/admin/ui';
+import { useAdminAccess } from '@/hooks/use-admin-access';
+import { cn } from '@/lib/utils';
 import { index as audit } from '@/routes/admin/audit';
 import { index as channels } from '@/routes/admin/channels';
 import { index as delivery } from '@/routes/admin/delivery';
 import { index as aiCost } from '@/routes/admin/ai-cost';
+import { index as systemHealth } from '@/routes/admin/system';
 import { show as tenantShow } from '@/routes/admin/tenants';
 import { index as webhooks } from '@/routes/admin/webhooks';
+import { index as whatsappSlots } from '@/routes/admin/whatsapp';
 
 type Props = {
     kpis: {
@@ -63,17 +72,64 @@ type Props = {
     system: { key: string; label: string; value: string; health: Health }[];
     recent_activity: AuditEvent[];
     fx_bdt_per_usd: number;
+    channel_disconnects: { last_24h: number; prev_24h: number };
+    whatsapp_slots: {
+        used: number;
+        cap: number;
+        reserved: number;
+        free: number;
+        waitlist: number;
+        next_free_at: string | null;
+        next_tier: number;
+    };
+    incident: {
+        code: string;
+        title: string;
+        severity: 'minor' | 'major' | 'critical';
+        message: string | null;
+        started_at: string;
+        show_banner: boolean;
+    } | null;
+    /** Deferred: System health snapshot (cached 30 s). */
+    system_health?: {
+        overall: string;
+        checked_at: string | null;
+        services: {
+            key: string;
+            name: string;
+            metric: string;
+            status: string;
+        }[];
+    };
 };
 
-/** Admin console · Overview (Figma 33:14414). MRR/trial KPIs belong to the billing module. */
+const asHealth = (status: string): Health =>
+    (['healthy', 'degraded', 'broken', 'unknown'] as const).includes(
+        status as 'healthy',
+    )
+        ? (status as Health)
+        : 'unknown';
+
+/**
+ * Admin console · Overview (Figma 33:14414): incident banner, KPIs, messages chart, WhatsApp onboarding
+ * slots, recent admin activity, incidents & alerts, live system status (deferred) and top AI spend.
+ * MRR/trial KPIs belong to the billing module.
+ */
 export default function AdminOverview({
     kpis,
     series,
     top_spend_today,
-    system,
     recent_activity,
     fx_bdt_per_usd,
+    channel_disconnects,
+    whatsapp_slots: wa,
+    incident,
+    system_health,
 }: Props) {
+    const { canView } = useAdminAccess();
+    const disconnectsDelta =
+        channel_disconnects.last_24h - channel_disconnects.prev_24h;
+    const waFull = wa.cap > 0 && wa.used + wa.reserved >= wa.cap;
     const costDelta =
         kpis.ai_cost_yesterday_usd_micros > 0
             ? ((kpis.ai_cost_today_usd_micros -
@@ -92,7 +148,35 @@ export default function AdminOverview({
                 description={`Platform health at a glance · ${date(now.toISOString())}, ${now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Dhaka' })} BST`}
             />
 
-            {kpis.broken_channels > 0 || failures > 0 ? (
+            {incident ? (
+                <Alert
+                    type={incident.severity === 'minor' ? 'warning' : 'error'}
+                    title={`Incident ${incident.code} · ${incident.title} since ${time(incident.started_at)}`}
+                    description={[
+                        incident.message,
+                        incident.show_banner
+                            ? 'Tenant incident banner is ON.'
+                            : 'Tenant incident banner is off.',
+                    ]
+                        .filter(Boolean)
+                        .join(' ')}
+                    action={
+                        canView('system') ? (
+                            <Link
+                                href={systemHealth().url}
+                                className={cn(
+                                    'text-label hover:underline',
+                                    incident.severity === 'minor'
+                                        ? 'text-warning-text'
+                                        : 'text-danger-text',
+                                )}
+                            >
+                                Open incident
+                            </Link>
+                        ) : undefined
+                    }
+                />
+            ) : kpis.broken_channels > 0 || failures > 0 ? (
                 <Alert
                     type="warning"
                     title={`${num(kpis.broken_channels)} broken channel connections · ${num(failures)} failures in the last 24 h`}
@@ -182,20 +266,22 @@ export default function AdminOverview({
                     comparison="failed outbound sends"
                 />
                 <KpiCard
-                    label="Channel disconnects"
-                    value={num(kpis.broken_channels)}
+                    label="Channel disconnects (24h)"
+                    value={num(channel_disconnects.last_24h)}
                     icon={<AlertTriangle />}
-                    iconTone="danger"
+                    iconTone={
+                        channel_disconnects.last_24h ? 'danger' : 'success'
+                    }
                     lowerIsBetter
                     trend={
-                        kpis.broken_channels_change === 0
+                        disconnectsDelta === 0
                             ? 'neutral'
-                            : kpis.broken_channels_change > 0
+                            : disconnectsDelta > 0
                               ? 'up'
                               : 'down'
                     }
-                    delta={`${kpis.broken_channels_change > 0 ? '+' : ''}${num(kpis.broken_channels_change)}`}
-                    comparison="vs yesterday"
+                    delta={`${disconnectsDelta > 0 ? '+' : ''}${num(disconnectsDelta)}`}
+                    comparison={`vs yesterday · ${num(kpis.broken_channels)} broken now`}
                 />
             </div>
 
@@ -215,7 +301,117 @@ export default function AdminOverview({
                         }))}
                     />
                 </Panel>
-                <Panel title="Failures (24h)" description="Where to look first">
+                <div className="flex min-w-0 flex-col gap-4">
+                    <Panel
+                        title="WhatsApp onboarding slots"
+                        description={`Meta cap: ${num(wa.cap)}/week${wa.cap < wa.next_tier ? ` until ${num(wa.next_tier)} tier` : ''}`}
+                    >
+                        <div className="flex flex-col gap-4">
+                            <Progress
+                                label="Embedded Signups this week (rolling 7d)"
+                                valueLabel={`${num(wa.used)} / ${num(wa.cap)}`}
+                                value={
+                                    wa.cap > 0
+                                        ? ((wa.used + wa.reserved) / wa.cap) *
+                                          100
+                                        : 100
+                                }
+                                tone={waFull ? 'danger' : 'warning'}
+                            />
+                            <dl className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-2 text-body-sm">
+                                <dt className="text-secondary">Waitlist</dt>
+                                <dd className="text-label text-primary">
+                                    {num(wa.waitlist)}{' '}
+                                    {wa.waitlist === 1
+                                        ? 'merchant'
+                                        : 'merchants'}
+                                </dd>
+                                <dt className="text-secondary">
+                                    Next slot frees
+                                </dt>
+                                <dd className="text-label text-primary tabular">
+                                    {wa.free > 0
+                                        ? `${num(wa.free)} free now`
+                                        : wa.next_free_at
+                                          ? `${date(wa.next_free_at, false)}, ${time(wa.next_free_at)}`
+                                          : '—'}
+                                </dd>
+                                <dt className="text-secondary">Cap tier</dt>
+                                <dd>
+                                    <Badge
+                                        tone={waFull ? 'danger' : 'warning'}
+                                        size="sm"
+                                    >
+                                        {num(wa.cap)} / week
+                                    </Badge>
+                                </dd>
+                            </dl>
+                            {canView('channels') ? (
+                                <Link
+                                    href={whatsappSlots().url}
+                                    className={cn(
+                                        buttonVariants({
+                                            variant: 'secondary',
+                                            size: 'sm',
+                                        }),
+                                        'self-start',
+                                    )}
+                                >
+                                    <ArrowRight aria-hidden />
+                                    Manage waitlist
+                                </Link>
+                            ) : null}
+                        </div>
+                    </Panel>
+                    <Panel
+                        title="Recent admin activity"
+                        action={
+                            <Link
+                                href={audit().url}
+                                className="text-label text-link hover:underline"
+                            >
+                                View all
+                            </Link>
+                        }
+                    >
+                        {recent_activity.length ? (
+                            <ul className="flex flex-col divide-y divide-subtle">
+                                {recent_activity.map((e) => (
+                                    <li
+                                        key={e.id}
+                                        className="flex items-start justify-between gap-3 py-3"
+                                    >
+                                        <span className="flex min-w-0 flex-col gap-0.5">
+                                            <span className="truncate font-mono-id text-label text-primary">
+                                                {e.action}
+                                            </span>
+                                            <span className="truncate text-caption text-secondary">
+                                                {e.actor?.name ?? 'System'}
+                                                {e.workspace
+                                                    ? ` · ${e.workspace.name}`
+                                                    : ''}
+                                            </span>
+                                        </span>
+                                        <span className="shrink-0 text-caption text-secondary">
+                                            {relative(e.created_at)}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="text-body-sm text-secondary">
+                                No admin actions yet.
+                            </p>
+                        )}
+                    </Panel>
+                </div>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-3">
+                <Panel
+                    title="Incidents & alerts"
+                    description="Failures in the last 24 h · where to look first"
+                >
                     <ul className="flex flex-col divide-y divide-subtle">
                         {[
                             {
@@ -251,69 +447,73 @@ export default function AdminOverview({
                         ))}
                     </ul>
                 </Panel>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-3">
                 <Panel
-                    title="Recent admin activity"
+                    title={
+                        <span className="flex items-center gap-2">
+                            System status
+                            {system_health ? (
+                                <HealthChip
+                                    health={asHealth(system_health.overall)}
+                                />
+                            ) : null}
+                        </span>
+                    }
+                    description={
+                        system_health?.checked_at
+                            ? `Checked ${relative(system_health.checked_at)}`
+                            : 'Live checks'
+                    }
                     action={
-                        <Link
-                            href={audit().url}
-                            className="text-label text-link hover:underline"
-                        >
-                            View all
-                        </Link>
+                        canView('system') ? (
+                            <Link
+                                href={systemHealth().url}
+                                className="text-label text-link hover:underline"
+                            >
+                                System health
+                            </Link>
+                        ) : undefined
                     }
                 >
-                    {recent_activity.length ? (
-                        <ul className="flex flex-col divide-y divide-subtle">
-                            {recent_activity.map((e) => (
+                    <Deferred
+                        data="system_health"
+                        fallback={
+                            <ul
+                                className="flex flex-col gap-4"
+                                aria-label="Loading system status"
+                            >
+                                {Array.from({ length: 6 }).map((_, i) => (
+                                    <li
+                                        key={i}
+                                        className="flex items-center justify-between gap-3"
+                                    >
+                                        <Skeleton className="w-28" />
+                                        <Skeleton className="h-5 w-32" />
+                                    </li>
+                                ))}
+                            </ul>
+                        }
+                    >
+                        <ul className="flex flex-col gap-3">
+                            {(system_health?.services ?? []).map((s) => (
                                 <li
-                                    key={e.id}
-                                    className="flex items-start justify-between gap-3 py-3"
+                                    key={s.key}
+                                    className="flex items-center justify-between gap-3"
                                 >
-                                    <span className="flex min-w-0 flex-col gap-0.5">
-                                        <span className="truncate font-mono-id text-label text-primary">
-                                            {e.action}
-                                        </span>
-                                        <span className="truncate text-caption text-secondary">
-                                            {e.actor?.name ?? 'System'}
-                                            {e.workspace
-                                                ? ` · ${e.workspace.name}`
-                                                : ''}
-                                        </span>
+                                    <span className="min-w-0 truncate text-body-sm text-primary">
+                                        {s.name}
                                     </span>
-                                    <span className="shrink-0 text-caption text-secondary">
-                                        {relative(e.created_at)}
+                                    <span className="flex shrink-0 items-center gap-3">
+                                        <span className="max-w-32 truncate font-mono-id text-caption text-secondary">
+                                            {s.metric}
+                                        </span>
+                                        <HealthChip
+                                            health={asHealth(s.status)}
+                                        />
                                     </span>
                                 </li>
                             ))}
                         </ul>
-                    ) : (
-                        <p className="text-body-sm text-secondary">
-                            No admin actions yet.
-                        </p>
-                    )}
-                </Panel>
-                <Panel title="System status">
-                    <ul className="flex flex-col gap-3">
-                        {system.map((s) => (
-                            <li
-                                key={s.key}
-                                className="flex items-center justify-between gap-3"
-                            >
-                                <span className="text-body-sm text-primary">
-                                    {s.label}
-                                </span>
-                                <span className="flex items-center gap-3">
-                                    <span className="font-mono-id text-caption text-secondary">
-                                        {s.value}
-                                    </span>
-                                    <HealthChip health={s.health} />
-                                </span>
-                            </li>
-                        ))}
-                    </ul>
+                    </Deferred>
                 </Panel>
                 <Panel
                     title="Top AI spend today"

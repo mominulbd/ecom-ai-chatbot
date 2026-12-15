@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Exceptions\ApiExceptionRenderer;
 use App\Exceptions\DomainException;
 use App\Http\Controllers\Web\Workspace\ErrorPageController;
+use App\Http\Middleware\EnsureAdminPermission;
+use App\Http\Middleware\EnsureAdminSecurity;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -45,6 +47,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'workspace' => ResolveWorkspace::class,
             'platform.admin' => EnsurePlatformAdmin::class,
+            'admin.secure' => EnsureAdminSecurity::class,
+            'admin.permission' => EnsureAdminPermission::class,
         ]);
 
         // The workspace must be resolved before route model binding so that tenant-scoped

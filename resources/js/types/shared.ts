@@ -74,6 +74,20 @@ export type SharedProps = {
         ends_at?: string | null;
         stop_url?: string;
     } | null;
+    /**
+     * Active platform incident (Admin → System health, "Show incident banner to tenants"). Tenant pages
+     * only; `message` is already in the user's locale.
+     */
+    platform_incident?: {
+        id: string;
+        code: string;
+        severity: 'minor' | 'major' | 'critical';
+        title: string;
+        message: string;
+        message_en: string;
+        message_bn: string;
+        started_at: string;
+    } | null;
     /** Sidebar badge counters (optional, provided by feature domains), e.g. { inbox: 24 }. */
     counters?: Record<string, number>;
 };

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Web\Workspace\Admin;
 
+use App\Actions\Workspace\Admin\Channels\NotifyChannelTenant;
 use App\Actions\Workspace\Admin\SuspendWorkspace;
 use App\Actions\Workspace\Admin\UnsuspendWorkspace;
 use App\Enums\ChannelStatus;
@@ -20,6 +21,7 @@ use App\Models\ImpersonationSession;
 use App\Models\Workspace;
 use App\Services\Workspace\AdminStats;
 use App\Services\Workspace\Impersonation;
+use App\Support\Platform\PlatformSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +60,11 @@ class TenantController extends AdminController
                     'messages as sent_24h' => fn ($q) => $q->where('direction', 'outbound')->where('delivery_status', '!=', 'failed')->where('created_at', '>=', now()->subDay()),
                     'messages as failed_24h' => fn ($q) => $q->where('delivery_status', 'failed')->where('created_at', '>=', now()->subDay()),
                 ])
+                // "Notified X ago" on the tenant channel cards (24 h notify cooldown).
+                ->addSelect(['last_notified_at' => AuditLog::query()->select('created_at')
+                    ->where('action', NotifyChannelTenant::AUDIT_ACTION)
+                    ->whereRaw('audit_logs.target_id = channels.id::text')
+                    ->latest('created_at')->limit(1)])
                 ->orderBy('type')->get();
 
             $usage = [
@@ -100,7 +107,7 @@ class TenantController extends AdminController
                 'series' => AdminStats::dailySeries(30, $workspace->id),
                 'replies_30d' => ['ai' => (int) ($replies->ai ?? 0), 'human' => (int) ($replies->human ?? 0), 'handoffs' => $handoffs],
                 'ai_cost' => ['by_model' => $ai->values()->all(), 'total_usd_micros' => (int) $ai->sum('cost_usd_micros'), 'tokens' => (int) $ai->sum('tokens')],
-                'fx_bdt_per_usd' => AdminStats::BDT_PER_USD,
+                'fx_bdt_per_usd' => (float) PlatformSetting::get('fx.bdt_per_usd', AdminStats::BDT_PER_USD),
                 'overrides' => FeatureFlagOverride::query()->with('flag:id,key')->where('workspace_id', $workspace->id)->get()
                     ->map(fn (FeatureFlagOverride $o): array => ['key' => $o->flag?->key, 'enabled' => $o->enabled, 'reason' => $o->reason])->values(),
                 'activity' => AuditLogResource::collection(AuditLog::query()->with(['actor:id,name,email,is_platform_admin'])

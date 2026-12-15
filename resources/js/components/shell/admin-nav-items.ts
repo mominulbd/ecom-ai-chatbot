@@ -1,6 +1,8 @@
 /**
  * Admin console navigation (Figma 19 Admin Console, sidebar 33:448). Appendable by the admin domain.
  * Labels are English-only by design (internal console). `counter` reads `counters[key]`.
+ * The layout hides items the admin's role cannot view (useAdminAccess().canOpenNav(item.key)), so every
+ * new item key must be mapped in ADMIN_NAV_MODULE (resources/js/hooks/use-admin-access.ts).
  */
 import type { LucideIcon } from 'lucide-react';
 import {
@@ -129,6 +131,7 @@ export const adminNav: AdminNavSection[] = [
                 label: 'WhatsApp slots',
                 href: '/admin/whatsapp',
                 icon: MessageSquare,
+                counter: 'admin_whatsapp',
             },
             {
                 key: 'webhooks',

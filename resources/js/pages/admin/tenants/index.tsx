@@ -31,6 +31,7 @@ import {
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { ImpersonateDialog } from '@/components/workspace/admin/dialogs';
+import { useAdminAccess } from '@/hooks/use-admin-access';
 import {
     CHANNEL_NAMES,
     num,
@@ -80,6 +81,7 @@ export default function AdminTenants({
 }: Props) {
     const [q, setQ] = React.useState(filters.q ?? '');
     const [impersonate, setImpersonate] = React.useState<Tenant | null>(null);
+    const canImpersonate = useAdminAccess().canEdit('impersonation');
 
     React.useEffect(() => {
         if ((filters.q ?? '') === q) {
@@ -337,13 +339,15 @@ export default function AdminTenants({
                                                         Open tenant
                                                     </Link>
                                                 </DropdownMenuItem>
-                                                <DropdownMenuItem
-                                                    onSelect={() =>
-                                                        setImpersonate(t)
-                                                    }
-                                                >
-                                                    Impersonate…
-                                                </DropdownMenuItem>
+                                                {canImpersonate ? (
+                                                    <DropdownMenuItem
+                                                        onSelect={() =>
+                                                            setImpersonate(t)
+                                                        }
+                                                    >
+                                                        Impersonate…
+                                                    </DropdownMenuItem>
+                                                ) : null}
                                             </DropdownMenuContent>
                                         </DropdownMenu>
                                     </TableCell>

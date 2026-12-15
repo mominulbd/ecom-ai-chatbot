@@ -52,6 +52,12 @@ final class CreatePlatformAdmin extends Command
 
         $this->info("Platform admin ready: {$email}");
 
+        if (config('admin.require_2fa', true) && ! $user->hasEnabledTwoFactorAuthentication()) {
+            $this->warn('Two-factor authentication is mandatory for the admin console.');
+            $this->line('At first sign-in the admin is asked to set up 2FA (Settings → Security, authenticator app)');
+            $this->line('before any /admin page opens. Admin sessions last '.config('admin.session_hours', 8).' hours.');
+        }
+
         return self::SUCCESS;
     }
 }

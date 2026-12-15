@@ -1,5 +1,6 @@
 <?php
 
+use App\Providers\AdminAccessServiceProvider;
 use App\Providers\AiServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\BillingServiceProvider;
@@ -14,4 +15,5 @@ return [
     BillingServiceProvider::class,
     AiServiceProvider::class,
     CouriersServiceProvider::class,
+    AdminAccessServiceProvider::class,
 ];

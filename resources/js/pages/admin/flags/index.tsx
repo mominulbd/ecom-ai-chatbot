@@ -38,6 +38,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
+import { useAdminAccess } from '@/hooks/use-admin-access';
 import { cn } from '@/lib/utils';
 import { num, relative } from '@/components/workspace/admin/format';
 import type { FlagItem } from '@/components/workspace/admin/types';
@@ -79,6 +80,7 @@ export default function AdminFlags({ flags, filters, tenants }: Props) {
         flags.find((f) => !f.is_kill_switch)?.id ?? null,
     );
     const [creating, setCreating] = React.useState(false);
+    const { canEdit, canEditFlag } = useAdminAccess();
     const kill = flags.filter((f) => f.is_kill_switch);
     const editing = flags.find((f) => f.id === editingId) ?? null;
 
@@ -102,12 +104,14 @@ export default function AdminFlags({ flags, filters, tenants }: Props) {
                 title="Feature flags"
                 description="Global switches, percentage rollouts and per-tenant overrides. Every change is audited and applies within a minute."
                 actions={
-                    <Button
-                        leadingIcon={<Plus />}
-                        onClick={() => setCreating(true)}
-                    >
-                        New flag
-                    </Button>
+                    canEdit('flags') ? (
+                        <Button
+                            leadingIcon={<Plus />}
+                            onClick={() => setCreating(true)}
+                        >
+                            New flag
+                        </Button>
+                    ) : null
                 }
             />
 
@@ -149,6 +153,7 @@ export default function AdminFlags({ flags, filters, tenants }: Props) {
                                 </span>
                                 <Switch
                                     checked={f.enabled}
+                                    disabled={!canEditFlag(f.key)}
                                     onCheckedChange={(v) => toggle(f, v)}
                                     aria-label={`${f.key} ${f.enabled ? 'on' : 'off'}`}
                                 />
@@ -238,6 +243,7 @@ export default function AdminFlags({ flags, filters, tenants }: Props) {
                                             <Switch
                                                 size="sm"
                                                 checked={f.enabled}
+                                                disabled={!canEditFlag(f.key)}
                                                 onCheckedChange={(v) =>
                                                     toggle(f, v)
                                                 }
@@ -276,6 +282,7 @@ export default function AdminFlags({ flags, filters, tenants }: Props) {
                         key={`${editing.id}-${editing.updated_at}`}
                         flag={editing}
                         tenants={tenants}
+                        readOnly={!canEditFlag(editing.key)}
                     />
                 ) : null}
             </div>
@@ -288,9 +295,12 @@ export default function AdminFlags({ flags, filters, tenants }: Props) {
 function FlagEditor({
     flag,
     tenants,
+    readOnly = false,
 }: {
     flag: FlagItem;
     tenants: { id: string; name: string }[];
+    /** The admin's role cannot change this flag (pricing flags need Super Admin). */
+    readOnly?: boolean;
 }) {
     const form = useForm({
         description: flag.description ?? '',
@@ -324,70 +334,79 @@ function FlagEditor({
                     form.submit(update(flag.id), { preserveScroll: true });
                 }}
             >
-                <Field label="Description" error={form.errors.description}>
-                    <Textarea
-                        rows={2}
-                        value={form.data.description}
-                        onChange={(e) =>
-                            form.setData('description', e.target.value)
-                        }
-                        maxLength={500}
-                    />
-                </Field>
-                <Switch
-                    checked={form.data.enabled}
-                    onCheckedChange={(v) => form.setData('enabled', v)}
-                    label={form.data.enabled ? 'Enabled' : 'Disabled'}
-                    description={
-                        flag.is_kill_switch
-                            ? 'Off kills the capability for every tenant'
-                            : 'Master switch; overrides still apply'
-                    }
-                />
-                {!flag.is_kill_switch ? (
-                    <Field
-                        label="Rollout"
-                        hint="Tenants are bucketed by a stable hash of their id"
-                        error={form.errors.rollout_percent}
-                    >
-                        <SegmentedControl
-                            label="Rollout"
-                            value={String(form.data.rollout_percent)}
-                            onValueChange={(v) =>
-                                form.setData('rollout_percent', Number(v))
+                <fieldset
+                    disabled={readOnly}
+                    className="flex min-w-0 flex-col gap-4"
+                >
+                    <Field label="Description" error={form.errors.description}>
+                        <Textarea
+                            rows={2}
+                            value={form.data.description}
+                            onChange={(e) =>
+                                form.setData('description', e.target.value)
                             }
-                            options={[0, 10, 25, 50, 100].map((p) => ({
-                                value: String(p),
-                                label: `${p}%`,
-                            }))}
+                            maxLength={500}
                         />
                     </Field>
-                ) : null}
-                <Field label="Reason (audited)" error={form.errors.reason}>
-                    <Input
-                        value={form.data.reason}
-                        onChange={(e) => form.setData('reason', e.target.value)}
-                        placeholder="Why this change?"
-                        maxLength={500}
+                    <Switch
+                        checked={form.data.enabled}
+                        onCheckedChange={(v) => form.setData('enabled', v)}
+                        label={form.data.enabled ? 'Enabled' : 'Disabled'}
+                        description={
+                            flag.is_kill_switch
+                                ? 'Off kills the capability for every tenant'
+                                : 'Master switch; overrides still apply'
+                        }
                     />
-                </Field>
-                <div className="flex justify-end gap-2">
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        disabled={!form.isDirty}
-                        onClick={() => form.reset()}
-                    >
-                        Roll back
-                    </Button>
-                    <Button
-                        type="submit"
-                        loading={form.processing}
-                        disabled={!form.isDirty}
-                    >
-                        Save
-                    </Button>
-                </div>
+                    {!flag.is_kill_switch ? (
+                        <Field
+                            label="Rollout"
+                            hint="Tenants are bucketed by a stable hash of their id"
+                            error={form.errors.rollout_percent}
+                        >
+                            <SegmentedControl
+                                label="Rollout"
+                                value={String(form.data.rollout_percent)}
+                                onValueChange={(v) =>
+                                    form.setData('rollout_percent', Number(v))
+                                }
+                                options={[0, 10, 25, 50, 100].map((p) => ({
+                                    value: String(p),
+                                    label: `${p}%`,
+                                }))}
+                            />
+                        </Field>
+                    ) : null}
+                    <Field label="Reason (audited)" error={form.errors.reason}>
+                        <Input
+                            value={form.data.reason}
+                            onChange={(e) =>
+                                form.setData('reason', e.target.value)
+                            }
+                            placeholder="Why this change?"
+                            maxLength={500}
+                        />
+                    </Field>
+                </fieldset>
+                {readOnly ? null : (
+                    <div className="flex justify-end gap-2">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            disabled={!form.isDirty}
+                            onClick={() => form.reset()}
+                        >
+                            Roll back
+                        </Button>
+                        <Button
+                            type="submit"
+                            loading={form.processing}
+                            disabled={!form.isDirty}
+                        >
+                            Save
+                        </Button>
+                    </div>
+                )}
             </form>
 
             <div className="flex flex-col gap-3 border-t border-subtle pt-4">
@@ -418,22 +437,24 @@ function FlagEditor({
                                     >
                                         {o.enabled ? 'On' : 'Off'}
                                     </Badge>
-                                    <IconButton
-                                        size="sm"
-                                        label={`Remove override for ${o.workspace_name ?? 'tenant'}`}
-                                        icon={<Trash2 />}
-                                        onClick={() =>
-                                            router.put(
-                                                overrideRoute(flag.id).url,
-                                                {
-                                                    workspace_id:
-                                                        o.workspace_id,
-                                                    enabled: null,
-                                                },
-                                                { preserveScroll: true },
-                                            )
-                                        }
-                                    />
+                                    {readOnly ? null : (
+                                        <IconButton
+                                            size="sm"
+                                            label={`Remove override for ${o.workspace_name ?? 'tenant'}`}
+                                            icon={<Trash2 />}
+                                            onClick={() =>
+                                                router.put(
+                                                    overrideRoute(flag.id).url,
+                                                    {
+                                                        workspace_id:
+                                                            o.workspace_id,
+                                                        enabled: null,
+                                                    },
+                                                    { preserveScroll: true },
+                                                )
+                                            }
+                                        />
+                                    )}
                                 </span>
                             </li>
                         ))}
@@ -441,70 +462,74 @@ function FlagEditor({
                 ) : (
                     <p className="text-body-sm text-secondary">No overrides.</p>
                 )}
-                <form
-                    className="flex flex-col gap-2"
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        ov.submit(overrideRoute(flag.id), {
-                            preserveScroll: true,
-                            onSuccess: () => ov.reset(),
-                        });
-                    }}
-                >
-                    <div className="flex gap-2">
-                        <Select
-                            value={ov.data.workspace_id || undefined}
-                            onValueChange={(v) => ov.setData('workspace_id', v)}
-                        >
-                            <SelectTrigger
-                                size="sm"
-                                className="min-w-0 flex-1"
-                                aria-label="Tenant"
-                            >
-                                <SelectValue placeholder="Choose tenant" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {tenants.map((t) => (
-                                    <SelectItem key={t.id} value={t.id}>
-                                        {t.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        <Select
-                            value={ov.data.enabled ? 'on' : 'off'}
-                            onValueChange={(v) =>
-                                ov.setData('enabled', v === 'on')
-                            }
-                        >
-                            <SelectTrigger
-                                size="sm"
-                                className="w-[90px]"
-                                aria-label="Override value"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="on">On</SelectItem>
-                                <SelectItem value="off">Off</SelectItem>
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    {ov.errors.workspace_id ? (
-                        <p className="text-caption text-danger-text">
-                            {ov.errors.workspace_id}
-                        </p>
-                    ) : null}
-                    <Button
-                        type="submit"
-                        size="sm"
-                        variant="secondary"
-                        disabled={!ov.data.workspace_id}
-                        loading={ov.processing}
+                {readOnly ? null : (
+                    <form
+                        className="flex flex-col gap-2"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            ov.submit(overrideRoute(flag.id), {
+                                preserveScroll: true,
+                                onSuccess: () => ov.reset(),
+                            });
+                        }}
                     >
-                        Add override
-                    </Button>
-                </form>
+                        <div className="flex gap-2">
+                            <Select
+                                value={ov.data.workspace_id || undefined}
+                                onValueChange={(v) =>
+                                    ov.setData('workspace_id', v)
+                                }
+                            >
+                                <SelectTrigger
+                                    size="sm"
+                                    className="min-w-0 flex-1"
+                                    aria-label="Tenant"
+                                >
+                                    <SelectValue placeholder="Choose tenant" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {tenants.map((t) => (
+                                        <SelectItem key={t.id} value={t.id}>
+                                            {t.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <Select
+                                value={ov.data.enabled ? 'on' : 'off'}
+                                onValueChange={(v) =>
+                                    ov.setData('enabled', v === 'on')
+                                }
+                            >
+                                <SelectTrigger
+                                    size="sm"
+                                    className="w-[90px]"
+                                    aria-label="Override value"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="on">On</SelectItem>
+                                    <SelectItem value="off">Off</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        {ov.errors.workspace_id ? (
+                            <p className="text-caption text-danger-text">
+                                {ov.errors.workspace_id}
+                            </p>
+                        ) : null}
+                        <Button
+                            type="submit"
+                            size="sm"
+                            variant="secondary"
+                            disabled={!ov.data.workspace_id}
+                            loading={ov.processing}
+                        >
+                            Add override
+                        </Button>
+                    </form>
+                )}
             </div>
         </Panel>
     );

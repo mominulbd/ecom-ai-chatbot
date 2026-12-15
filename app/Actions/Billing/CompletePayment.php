@@ -164,7 +164,7 @@ final class CompletePayment
             'subtotal_minor' => $subtotal,
             'vat_minor' => $vat,
             'total_minor' => $payment->amount_minor,
-            'vat_rate_bp' => (int) config('billing.vat_rate_bp', 1500),
+            'vat_rate_bp' => Pricing::vatRateBp(),
             'buyer' => [
                 'name' => $sub->billing_details['name'] ?? $workspace?->name,
                 'bin' => $sub->billing_details['bin'] ?? null,
@@ -172,7 +172,7 @@ final class CompletePayment
                 'email' => $sub->billing_details['email'] ?? $owner?->email,
                 'contact' => $owner?->name,
             ],
-            'seller' => (array) config('billing.seller'),
+            'seller' => Pricing::seller(),
             'issued_at' => $issued,
         ]);
     }

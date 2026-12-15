@@ -23,10 +23,12 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { TenantChannelCards } from '@/components/workspace/admin/channel-actions';
 import {
     ImpersonateDialog,
     ReasonDialog,
 } from '@/components/workspace/admin/dialogs';
+import { useAdminAccess } from '@/hooks/use-admin-access';
 import {
     CHANNEL_NAMES,
     PROVIDER_NAMES,
@@ -130,6 +132,9 @@ export default function AdminTenantShow(props: Props) {
     const [impersonate, setImpersonate] = React.useState(false);
     const [statusDialog, setStatusDialog] = React.useState(false);
     const suspended = tenant.status === 'suspended';
+    const access = useAdminAccess();
+    const canSuspend = access.canEdit('tenants');
+    const canImpersonate = access.canEdit('impersonation');
 
     return (
         <>
@@ -161,7 +166,7 @@ export default function AdminTenantShow(props: Props) {
                     ) : null}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                    {suspended ? (
+                    {suspended && canSuspend ? (
                         <Button
                             variant="secondary"
                             leadingIcon={<PlayCircle />}
@@ -170,37 +175,41 @@ export default function AdminTenantShow(props: Props) {
                             Unsuspend
                         </Button>
                     ) : null}
-                    <Button
-                        leadingIcon={<Eye />}
-                        onClick={() => setImpersonate(true)}
-                    >
-                        Impersonate
-                    </Button>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <IconButton
-                                variant="secondary"
-                                label="More actions"
-                                icon={<MoreHorizontal />}
-                            />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            {suspended ? (
-                                <DropdownMenuItem
-                                    onSelect={() => setStatusDialog(true)}
-                                >
-                                    <PlayCircle /> Unsuspend workspace…
-                                </DropdownMenuItem>
-                            ) : (
-                                <DropdownMenuItem
-                                    variant="destructive"
-                                    onSelect={() => setStatusDialog(true)}
-                                >
-                                    <PauseCircle /> Suspend workspace…
-                                </DropdownMenuItem>
-                            )}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    {canImpersonate ? (
+                        <Button
+                            leadingIcon={<Eye />}
+                            onClick={() => setImpersonate(true)}
+                        >
+                            Impersonate
+                        </Button>
+                    ) : null}
+                    {canSuspend ? (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <IconButton
+                                    variant="secondary"
+                                    label="More actions"
+                                    icon={<MoreHorizontal />}
+                                />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                {suspended ? (
+                                    <DropdownMenuItem
+                                        onSelect={() => setStatusDialog(true)}
+                                    >
+                                        <PlayCircle /> Unsuspend workspace…
+                                    </DropdownMenuItem>
+                                ) : (
+                                    <DropdownMenuItem
+                                        variant="destructive"
+                                        onSelect={() => setStatusDialog(true)}
+                                    >
+                                        <PauseCircle /> Suspend workspace…
+                                    </DropdownMenuItem>
+                                )}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    ) : null}
                 </div>
             </header>
 
@@ -238,7 +247,7 @@ export default function AdminTenantShow(props: Props) {
             {tab === 'overview' ? <OverviewTab {...props} /> : null}
             {tab === 'members' ? <MembersTab {...props} /> : null}
             {tab === 'channels' ? (
-                <ChannelsPanel channels={props.channels} />
+                <TenantChannelCards channels={props.channels} />
             ) : null}
             {tab === 'usage' ? <UsageTab {...props} /> : null}
             {tab === 'audit' ? (

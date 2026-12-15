@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Eye, ShieldCheck, Square } from 'lucide-react';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -14,6 +14,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { useAdminAccess } from '@/hooks/use-admin-access';
 import { formatDuration } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { clock, date, num } from '@/components/workspace/admin/format';
@@ -93,6 +94,9 @@ export default function AdminImpersonation({
     stats,
     current_session_id,
 }: Props) {
+    const canEndOthers = useAdminAccess().canApprove('impersonation');
+    const myId = usePage<{ auth: { user?: { id: string } | null } }>().props
+        .auth.user?.id;
     const select = (id: string) =>
         router.get(
             impersonationIndex({
@@ -323,7 +327,10 @@ export default function AdminImpersonation({
                                     </p>
                                 )}
                             </div>
-                            {selected.status === 'active' ? (
+                            {selected.status === 'active' &&
+                            (selected.id === current_session_id ||
+                                selected.admin?.id === myId ||
+                                canEndOthers) ? (
                                 <Button
                                     variant="danger"
                                     leadingIcon={<Square />}

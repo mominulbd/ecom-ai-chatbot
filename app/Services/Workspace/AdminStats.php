@@ -8,6 +8,7 @@ use App\Enums\ChannelStatus;
 use App\Enums\WebhookStatus;
 use App\Enums\WorkspaceStatus;
 use App\Models\Workspace;
+use App\Support\Platform\PlatformSetting;
 use App\Support\Tenancy\CurrentWorkspace;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -301,7 +302,7 @@ final class AdminStats
 
             return [
                 'days' => $days,
-                'fx_bdt_per_usd' => self::BDT_PER_USD,
+                'fx_bdt_per_usd' => (float) PlatformSetting::get('fx.bdt_per_usd', self::BDT_PER_USD),
                 'totals' => [
                     'cost_usd_micros' => (int) $totals->cost,
                     'replies' => (int) $totals->replies,

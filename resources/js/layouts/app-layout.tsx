@@ -2,6 +2,7 @@ import type * as React from 'react';
 import { AppSidebar } from '@/components/shell/app-sidebar';
 import { CommandPaletteProvider } from '@/components/shell/command-palette';
 import { ImpersonationBanner } from '@/components/shell/impersonation-banner';
+import { IncidentBanner } from '@/components/shell/incident-banner';
 import { MobileHeader, MobileTabBar } from '@/components/shell/mobile-nav';
 import { SidebarProvider, useSidebar } from '@/components/shell/sidebar-state';
 import { TopBar } from '@/components/shell/top-bar';
@@ -55,6 +56,7 @@ function Shell({
                 {t('core.shell.skip_to_content')}
             </a>
             <ImpersonationBanner />
+            <IncidentBanner />
             <div className="flex min-h-0 flex-1">
                 <aside className="sticky top-0 hidden h-dvh shrink-0 md:block">
                     <AppSidebar collapsed={!open} />

@@ -12,6 +12,7 @@ import {
     relative,
 } from '@/components/workspace/admin/format';
 import { Panel, ShareRow, setFilter } from '@/components/workspace/admin/ui';
+import { useAdminAccess } from '@/hooks/use-admin-access';
 import { retry } from '@/routes/admin/delivery';
 import { show as tenantShow } from '@/routes/admin/tenants';
 
@@ -61,6 +62,7 @@ export default function AdminDeliveryFailures({
     total,
 }: Props) {
     const maxChannel = Math.max(1, ...Object.values(by_channel).map(Number));
+    const canRetry = useAdminAccess().canEdit('delivery');
 
     return (
         <>
@@ -144,7 +146,7 @@ export default function AdminDeliveryFailures({
                                             failures · {RANGE_LABEL[range]}
                                         </span>
                                     </span>
-                                    {g.retryable ? (
+                                    {g.retryable && canRetry ? (
                                         <Button
                                             size="sm"
                                             variant="secondary"

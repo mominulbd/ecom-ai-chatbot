@@ -1,6 +1,7 @@
 <?php
 
 use App\Jobs\TikTok\RefreshTikTokTokens;
+use App\Services\Platform\SchedulerHeartbeat;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -19,3 +20,6 @@ Schedule::command('tiktok:sync-comments')->everyThirtyMinutes()->withoutOverlapp
 
 // Channels (additive): hourly Meta channel health sweep (token, webhook re-subscribe). See app/Console/Commands/ChannelsHealth.php.
 Schedule::command('channels:health')->hourly()->withoutOverlapping();
+
+// System health (additive): scheduler heartbeat + one health sample per service every minute. See app/Services/Platform/SchedulerHeartbeat.php.
+Schedule::call(SchedulerHeartbeat::class)->everyMinute()->name('system-health:heartbeat')->withoutOverlapping();

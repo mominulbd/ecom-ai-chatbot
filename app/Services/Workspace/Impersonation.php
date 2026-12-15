@@ -6,12 +6,12 @@ namespace App\Services\Workspace;
 
 use App\Enums\ActorType;
 use App\Enums\ImpersonationMode;
-use App\Enums\PlatformRole;
 use App\Exceptions\DomainException;
 use App\Models\ImpersonationSession;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Audit;
+use App\Support\Platform\AdminAccess;
 use App\Support\Tenancy\CurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -128,7 +128,7 @@ final class Impersonation
     {
         $mode = ImpersonationMode::tryFrom((string) ($data['mode'] ?? '')) ?? ImpersonationMode::ReadOnly;
 
-        if ($mode === ImpersonationMode::Write && $admin->platformAdmin()->first()?->role !== PlatformRole::SuperAdmin) {
+        if ($mode === ImpersonationMode::Write && ! AdminAccess::canApprove($admin, 'impersonation')) {
             throw DomainException::make('IMPERSONATION_WRITE_FORBIDDEN', __('Write access requires the Super Admin role.'), 403);
         }
 

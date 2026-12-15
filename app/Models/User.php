@@ -134,9 +134,17 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->membershipIn($workspace) !== null;
     }
 
+    /**
+     * Platform (operator) admin with console access. A deactivated `platform_admins` row revokes access;
+     * a flagged user without a row (legacy seed) keeps it.
+     */
     public function isPlatformAdmin(): bool
     {
-        return $this->is_platform_admin;
+        if (! $this->is_platform_admin) {
+            return false;
+        }
+
+        return $this->platformAdmin?->deactivated_at === null;
     }
 
     /**

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\Billing\Entitlements;
 use App\Services\Channels\ConnectStateStore;
+use App\Services\Channels\WhatsAppSlots;
 use App\Services\Meta\Exceptions\MetaApiException;
 use App\Services\Meta\MetaOAuth;
 use App\Support\Audit;
@@ -239,6 +240,14 @@ final class ConnectChannels
             throw DomainException::make('META_NOT_CONFIGURED', __('channels.errors.whatsapp_not_configured'), 503);
         }
 
+        // WhatsApp onboarding slots (Meta's rolling 7-day Embedded Signup cap): a new number needs a free slot or
+        // a reservation; reconnecting a number already live here does not count.
+        $slots = app(WhatsAppSlots::class);
+        $isReconnect = $slots->isReconnect(CurrentWorkspace::get(), $phoneNumberId);
+        if (! $isReconnect && ! $slots->canStart(CurrentWorkspace::get())) {
+            throw DomainException::make('WHATSAPP_WAITLISTED', __('whatsapp_slots.errors.no_slot'), 409);
+        }
+
         $token = $this->meta(fn () => $this->oauth->exchangeFacebookCode($code))['access_token'];
         $account = $this->meta(fn () => $this->oauth->whatsappAccount($wabaId, $token));
         $phone = $this->meta(fn () => $this->oauth->whatsappPhone($phoneNumberId, $token));
@@ -306,6 +315,10 @@ final class ConnectChannels
                 'meta_user_id' => $debug['user_id'] ?? null,
             ], static fn ($v) => $v !== null),
         ]]);
+
+        if (! $isReconnect) {
+            $slots->recordOnboarding(CurrentWorkspace::get(), $channels[0], $user, $phoneNumberId, $wabaId, $coexistence);
+        }
 
         return $this->finish($channels)[0];
     }

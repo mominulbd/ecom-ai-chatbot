@@ -7,13 +7,32 @@ namespace Tests;
 use App\Enums\MemberRole;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Platform\AdminSecurity;
 use App\Support\Tenancy\CurrentWorkspace;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Laravel\Fortify\Features;
 use Laravel\Sanctum\Sanctum;
 
 abstract class TestCase extends BaseTestCase
 {
+    /**
+     * Signing in a test user counts as a full login: a platform admin with 2FA has also passed the 2FA challenge
+     * (EnsureAdminSecurity). Admins without 2FA (`->withoutTwoFactor()`) still hit the "set up 2FA" page.
+     *
+     * @param  string|null  $guard
+     */
+    public function be(Authenticatable $user, $guard = null): static
+    {
+        parent::be($user, $guard);
+
+        if ($user instanceof User && $user->is_platform_admin && AdminSecurity::hasTwoFactor($user)) {
+            $this->withSession([AdminSecurity::TWO_FACTOR_KEY => (string) $user->getKey()]);
+        }
+
+        return $this;
+    }
+
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void
     {
         if (! Features::enabled($feature)) {

@@ -65,38 +65,75 @@ final class MetaCallbacks
         $userId = (string) ($data['user_id'] ?? '');
         $code = Str::lower(Str::random(20));
 
-        $request = DataDeletionRequest::query()->create([
+        $request = new DataDeletionRequest([
             'source' => $source,
             'provider_user_id' => $userId,
             'confirmation_code' => $code,
             'status' => DataDeletionStatus::Processing,
             'payload' => ['user_id' => $userId, 'issued_at' => $data['issued_at'] ?? null],
         ]);
+        $request->addTimeline('received', 'Signed request verified')->save();
+
+        $this->process($request);
+
+        return ['url' => route('data-deletion.status', ['code' => $code]), 'confirmation_code' => $code];
+    }
+
+    /**
+     * Runs (or re-runs) the deletion for a request: disconnects the Meta user's live channels (token wiped),
+     * deletes their contact identities everywhere, then records what was deleted and the outcome on the
+     * request timeline. Idempotent, so the admin console can re-run a failed request.
+     */
+    public function process(DataDeletionRequest $request): DataDeletionRequest
+    {
+        $userId = (string) $request->provider_user_id;
+        $request->forceFill(['status' => DataDeletionStatus::Processing, 'error' => null])->addTimeline('processing')->save();
 
         try {
-            $workspaceId = null;
+            $workspaceId = $request->workspace_id;
+            $channelId = $request->channel_id;
+            $channels = 0;
+            $identities = 0;
             foreach ($this->channelsOf($userId) as $channel) {
                 $workspaceId ??= (string) $channel->workspace_id;
-                CurrentWorkspace::runAs((string) $channel->workspace_id, function () use ($channel, $userId): void {
+                $channelId ??= (string) $channel->id;
+                $channels++;
+                $identities += (int) CurrentWorkspace::runAs((string) $channel->workspace_id, function () use ($channel, $userId): int {
                     $channel->forceFill([
                         'status' => ChannelStatus::Disconnected,
                         'disconnected_at' => now(),
                         'access_token' => null,
                         'webhook_subscribed' => false,
                     ])->save();
-                    ContactIdentity::query()->where('external_user_id', $userId)->delete();
+
+                    return (int) ContactIdentity::query()->where('external_user_id', $userId)->delete();
                 });
             }
             if ($userId !== '') {
-                CurrentWorkspace::bypass(fn () => ContactIdentity::query()->where('external_user_id', $userId)->delete());
+                $identities += (int) CurrentWorkspace::bypass(fn () => ContactIdentity::query()->where('external_user_id', $userId)->delete());
             }
-            $request->forceFill(['status' => DataDeletionStatus::Completed, 'completed_at' => now(), 'workspace_id' => $workspaceId])->save();
+            $previous = $request->deleted ?? [];
+            $request->forceFill([
+                'status' => DataDeletionStatus::Completed,
+                'completed_at' => now(),
+                'workspace_id' => $workspaceId,
+                'channel_id' => $channelId,
+                'deleted' => [
+                    'channels' => (int) ($previous['channels'] ?? 0) + $channels,
+                    'identities' => (int) ($previous['identities'] ?? 0) + $identities,
+                ],
+            ])->addTimeline('channels_disconnected', (string) $channels)
+                ->addTimeline('identities_deleted', (string) $identities)
+                ->addTimeline('completed')
+                ->save();
         } catch (Throwable $e) {
             report($e);
-            $request->forceFill(['status' => DataDeletionStatus::Failed, 'error' => mb_substr($e->getMessage(), 0, 500)])->save();
+            $request->forceFill(['status' => DataDeletionStatus::Failed, 'error' => mb_substr($e->getMessage(), 0, 500)])
+                ->addTimeline('failed', mb_substr($e->getMessage(), 0, 200))
+                ->save();
         }
 
-        return ['url' => route('data-deletion.status', ['code' => $code]), 'confirmation_code' => $code];
+        return $request;
     }
 
     /**
@@ -106,18 +143,27 @@ final class MetaCallbacks
     {
         $userId = (string) ($data['user_id'] ?? '');
         $n = 0;
+        $first = null;
         foreach ($this->channelsOf($userId) as $channel) {
+            $first ??= $channel;
             CurrentWorkspace::runAs((string) $channel->workspace_id, fn () => $this->updater->needsReauth($channel, 'app_removed', 'The app was removed on Facebook', true));
             $n++;
         }
-        DataDeletionRequest::query()->create([
+        $request = new DataDeletionRequest([
             'source' => DataDeletionSource::MetaDeauthorize,
             'provider_user_id' => $userId,
+            'workspace_id' => $first?->workspace_id,
+            'channel_id' => $first?->id,
             'confirmation_code' => Str::lower(Str::random(20)),
             'status' => DataDeletionStatus::Completed,
             'payload' => ['user_id' => $userId, 'channels' => $n],
+            'deleted' => ['channels' => $n, 'identities' => 0],
             'completed_at' => now(),
         ]);
+        $request->addTimeline('received', 'Signed request verified')
+            ->addTimeline('channels_reauth', (string) $n)
+            ->addTimeline('completed')
+            ->save();
 
         return $n;
     }

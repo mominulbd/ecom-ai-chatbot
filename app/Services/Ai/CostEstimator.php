@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace App\Services\Ai;
 
 use App\Models\ModelPrice;
+use App\Support\Platform\LlmPriceTable;
 
 /**
- * Estimates the cost of a call in micro-USD from `model_prices` (current row) or config('ai-models.prices').
+ * Estimates the cost of a call in micro-USD from `model_prices` (current row) or the platform LLM price table
+ * (Admin → Platform settings, `llm.prices`; defaults from config('ai-models.prices')).
  */
 class CostEstimator
 {
@@ -61,14 +63,7 @@ class CostEstimator
             ];
         }
 
-        /** @var array{input?: int, output?: int, cached_input?: int, audio_minute?: int}|null $config */
-        $config = config("ai-models.prices.{$model}");
-
-        return $this->cache[$key] = $config === null ? null : [
-            'input' => (int) ($config['input'] ?? 0),
-            'output' => (int) ($config['output'] ?? 0),
-            'cached_input' => isset($config['cached_input']) ? (int) $config['cached_input'] : null,
-            'audio_minute' => isset($config['audio_minute']) ? (int) $config['audio_minute'] : null,
-        ];
+        // Admin → Platform settings LLM price table (defaults: config('ai-models.prices')).
+        return $this->cache[$key] = LlmPriceTable::micros($model);
     }
 }

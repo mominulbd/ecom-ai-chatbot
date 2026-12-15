@@ -48,7 +48,7 @@ Route::middleware(['auth', 'verified', 'workspace'])->group(function (): void {
     }
 });
 
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'platform.admin'])->group(function (): void {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'platform.admin', 'admin.secure', 'admin.permission'])->group(function (): void {
     foreach (glob(__DIR__.'/admin/*.php') ?: [] as $file) {
         require $file;
     }
@@ -56,3 +56,6 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'verified', 'platfor
 
 // Workspace feature: public pages + routes that run without a workspace (onboarding, invitations).
 require __DIR__.'/public/workspace.php';
+
+// Admin console invite accept flow (outside /admin: the invitee is not an admin yet; guests allowed).
+require __DIR__.'/admin-invite.php';

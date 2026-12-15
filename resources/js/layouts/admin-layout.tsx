@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
-import { Menu, Search, ShieldCheck } from 'lucide-react';
+import { Menu, Search, ShieldAlert, ShieldCheck } from 'lucide-react';
 import * as React from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Breadcrumbs } from '@/components/ui/breadcrumb';
 import { IconButton } from '@/components/ui/icon-button';
 import { Kbd } from '@/components/ui/kbd';
@@ -13,6 +14,7 @@ import {
 import { isNavActive } from '@/components/shell/nav-items';
 import { NotificationsButton } from '@/components/shell/notifications-button';
 import { UserMenu } from '@/components/shell/user-menu';
+import { useAdminAccess } from '@/hooks/use-admin-access';
 import { formatNumber } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
@@ -20,13 +22,116 @@ import type { BreadcrumbItem } from '@/types';
 export type AdminLayoutProps = {
     children: React.ReactNode;
     breadcrumbs?: BreadcrumbItem[];
-    /** Environment badge (Figma "PRODUCTION"). */
+    /** Environment badge (Figma "PRODUCTION"). Defaults to the shared `admin_security.environment` (APP_ENV). */
     environment?: string;
     /** Footer build line, e.g. "v1.4.2 · build 2026-12-09". */
     build?: string;
-    /** Right side status text, e.g. "2FA verified · session ends 22:41". */
+    /** Right side status text. Defaults to the live admin session note ("2FA verified · session ends 22:41"). */
     sessionNote?: React.ReactNode;
 };
+
+/** Shared by EnsureAdminSecurity on every admin page (spec §6.1). */
+type AdminSecurity = {
+    environment: 'production' | 'staging' | 'local';
+    two_factor: boolean;
+    session_started_at: string;
+    session_ends_at: string;
+    session_hours: number;
+};
+
+const ENV_LABEL: Record<AdminSecurity['environment'], string> = {
+    production: 'Production',
+    staging: 'Staging',
+    local: 'Local',
+};
+
+const ENV_TONE = {
+    production: 'danger',
+    staging: 'warning',
+    local: 'info',
+} as const;
+
+function useAdminSecurity(): AdminSecurity | undefined {
+    return usePage<{ admin_security?: AdminSecurity }>().props.admin_security;
+}
+
+/** Ticks every 30 s (and on tab focus) so the session note stays current. */
+function useNow(intervalMs = 30_000): number {
+    const [now, setNow] = React.useState(() => Date.now());
+
+    React.useEffect(() => {
+        const tick = () => setNow(Date.now());
+        const id = window.setInterval(tick, intervalMs);
+        document.addEventListener('visibilitychange', tick);
+
+        return () => {
+            window.clearInterval(id);
+            document.removeEventListener('visibilitychange', tick);
+        };
+    }, [intervalMs]);
+
+    return now;
+}
+
+function formatClock(date: Date): string {
+    return date.toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+    });
+}
+
+function formatLeft(ms: number): string {
+    const minutes = Math.max(0, Math.ceil(ms / 60_000));
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+
+    return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+/**
+ * Figma 33:518 "Session": shield + "2FA verified · session ends 22:41". In the last 15 minutes it turns amber
+ * and counts down ("session ends in 12m"); at 0 the next request shows the "Session expired" page.
+ */
+function AdminSessionNote({ security }: { security: AdminSecurity }) {
+    const now = useNow();
+    const ends = new Date(security.session_ends_at);
+    const left = ends.getTime() - now;
+    const ending = left <= 15 * 60_000;
+    const Icon = security.two_factor ? ShieldCheck : ShieldAlert;
+    const prefix = security.two_factor ? '2FA verified' : '2FA not required';
+
+    return (
+        <span
+            className={cn(
+                'hidden items-center gap-1.5 text-caption xl:flex',
+                ending ? 'text-warning-text' : 'text-secondary',
+            )}
+            title={`Admin session: ${formatLeft(left)} left (sessions last ${security.session_hours} h)`}
+            role="status"
+        >
+            <Icon
+                className={cn(
+                    'size-3.5',
+                    ending
+                        ? 'text-warning'
+                        : security.two_factor
+                          ? 'text-success'
+                          : 'text-tertiary',
+                )}
+                aria-hidden
+            />
+            <span className="tabular">
+                {prefix} ·{' '}
+                {left <= 0
+                    ? 'session ended'
+                    : ending
+                      ? `session ends in ${formatLeft(left)}`
+                      : `session ends ${formatClock(ends)}`}
+            </span>
+        </span>
+    );
+}
 
 /**
  * Admin console layout — Figma 19 Admin Console (sidebar 33:448, top bar 33:518, Overview 33:14414).
@@ -44,10 +149,14 @@ export default function AdminLayout(props: AdminLayoutProps) {
 function AdminShell({
     children,
     breadcrumbs = [],
-    environment = 'Production',
+    environment: environmentProp,
     build,
     sessionNote,
 }: AdminLayoutProps) {
+    const security = useAdminSecurity();
+    const envKey = security?.environment ?? 'production';
+    const environment = environmentProp ?? ENV_LABEL[envKey];
+    const envTone = environmentProp ? 'danger' : ENV_TONE[envKey];
     const [mobileOpen, setMobileOpen] = React.useState(false);
     const palette = useCommandPalette();
 
@@ -81,10 +190,15 @@ function AdminShell({
                         icon={<Menu />}
                         onClick={() => setMobileOpen(true)}
                     />
-                    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-danger-subtle px-2 text-label-sm text-danger-text uppercase">
-                        <span className="size-1.5 rounded-full bg-danger" />
+                    <Badge
+                        tone={envTone}
+                        size="sm"
+                        dot
+                        className="uppercase"
+                        title={`${environment} environment`}
+                    >
                         {environment}
-                    </span>
+                    </Badge>
                     <button
                         type="button"
                         onClick={() => palette.setOpen(true)}
@@ -104,11 +218,13 @@ function AdminShell({
                         {sessionNote ? (
                             <span className="hidden items-center gap-1.5 text-caption text-secondary xl:flex">
                                 <ShieldCheck
-                                    className="size-4 text-success"
+                                    className="size-3.5 text-success"
                                     aria-hidden
                                 />
                                 {sessionNote}
                             </span>
+                        ) : security ? (
+                            <AdminSessionNote security={security} />
                         ) : null}
                         <NotificationsButton />
                         <UserMenu />
@@ -140,6 +256,14 @@ function AdminSidebar({
     const page = usePage();
     const path = new URL(page.url, 'http://x').pathname;
     const counters = page.props.counters ?? {};
+    const { canOpenNav } = useAdminAccess();
+    // Hide modules the admin's role cannot open (spec §6.2); drop sections left empty.
+    const sections = adminNav
+        .map((section) => ({
+            ...section,
+            items: section.items.filter((item) => canOpenNav(item.key)),
+        }))
+        .filter((section) => section.items.length > 0);
 
     return (
         <nav
@@ -159,7 +283,7 @@ function AdminSidebar({
                 </span>
             </div>
             <div className="scrollbar-none flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pb-3">
-                {adminNav.map((section) => (
+                {sections.map((section) => (
                     <div key={section.key} className="flex flex-col gap-0.5">
                         <p className="px-3 pt-2 pb-1 text-overline text-sidebar-label uppercase">
                             {section.label}

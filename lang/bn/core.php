@@ -139,6 +139,8 @@ return [
         'impersonating' => 'আপনি দেখছেন',
         'impersonating_as' => 'সাপোর্ট হিসেবে — শুধু দেখা যাবে',
         'stop_impersonating' => 'সেশন শেষ করুন',
+        'incident_label' => 'সার্ভিস নোটিশ',
+        'incident_since' => ':time থেকে',
     ],
 
     'settings' => [

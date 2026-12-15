@@ -26,6 +26,9 @@ return [
     // Conversion rate used to show AI cost in BDT (usage summary, admin AI-cost page).
     'usd_to_bdt' => (float) env('AI_USD_TO_BDT', 122.0),
 
+    // Human-readable prompt version for eval runs (e.g. "v38"). Empty = automatic pb-<hash> of PromptBuilder.
+    'prompt_version' => env('AI_PROMPT_VERSION'),
+
     // Knowledge base documents.
     'knowledge' => [
         'disk' => env('AI_KNOWLEDGE_DISK', env('FILESYSTEM_DISK', 'local')),
